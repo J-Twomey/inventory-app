@@ -45,6 +45,50 @@ def test_view_items_shows_seeded_item(
     assert 'SMOKE_TEST_ITEM' in response.text
 
 
+def test_view_items_no_qualifiers_shows_item_without_qualifiers(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    plain = item_factory.get(idx=1, name='PLAIN_ITEM', qualifiers=[])
+    qualified = item_factory.get(
+        idx=2,
+        name='QUALIFIED_ITEM',
+        qualifiers=[item_enums.Qualifier.FIRST_EDITION],
+    )
+    db_session.add_all([plain, qualified])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'no_qualifiers': 'true'})
+
+    assert 'PLAIN_ITEM' in response.text
+
+
+def test_view_items_no_qualifiers_hides_item_with_qualifiers(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    plain = item_factory.get(idx=1, name='PLAIN_ITEM', qualifiers=[])
+    qualified = item_factory.get(
+        idx=2,
+        name='QUALIFIED_ITEM',
+        qualifiers=[item_enums.Qualifier.FIRST_EDITION],
+    )
+    db_session.add_all([plain, qualified])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'no_qualifiers': 'true'})
+
+    assert 'QUALIFIED_ITEM' not in response.text
+
+
+def test_view_items_no_qualifiers_checkbox_stays_checked(client: TestClient) -> None:
+    response = client.get('/items_view', params={'no_qualifiers': 'true'})
+
+    assert 'value="true" checked' in response.text
+
+
 def test_submit_edit_item(
     client: TestClient,
     db_session: Session,

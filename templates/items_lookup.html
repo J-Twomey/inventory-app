@@ -81,6 +81,17 @@
       <div class="divider">----- Qualifiers -----</div>
 
       <div class="label-row">
+        <label>
+          <input
+            type="checkbox"
+            name="no_qualifiers"
+            value="true" {% if form_data and form_data.no_qualifiers %}checked{% endif %}
+          >
+          No qualifiers
+        </label><br>
+      </div>
+
+      <div class="label-row">
         {% set qualifiers = qualifier_enum | list %}
         {% set N = 7 %}
         {% for qualifier in qualifiers[:N] %}

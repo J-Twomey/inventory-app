@@ -11,6 +11,10 @@ def qualifiers_filter(qualifiers: list[Qualifier]) -> Callable[[Item], bool]:
     return lambda item: all(q in item.qualifiers for q in qualifiers)
 
 
+def no_qualifiers_filter() -> Callable[[Item], bool]:
+    return lambda item: len(item.qualifiers) == 0
+
+
 def build_search_filters(
     search_params: dict[str, Any],
 ) -> tuple[list[ColumnElement[bool]], list[Callable[[Item], bool]]]:
@@ -20,7 +24,10 @@ def build_search_filters(
         if value is None or value == []:
             continue
 
-        if field == 'qualifiers':
+        if field == 'no_qualifiers':
+            if value:
+                post_filters.append(no_qualifiers_filter())
+        elif field == 'qualifiers':
             post_filters.append(qualifiers_filter(value))
         elif field.endswith('_min'):
             base_field = field.removesuffix('_min')

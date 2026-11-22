@@ -541,3 +541,16 @@ def test_item_search_treats_empty_values_as_unset() -> None:
 def test_item_search_invalid_enum_name() -> None:
     with pytest.raises(ValidationError, match='Invalid Category: Bulbasaur'):
         schemas.ItemSearch.model_validate({'category': 'Bulbasaur'})
+
+
+def test_item_search_parses_no_qualifiers_checkbox() -> None:
+    search = schemas.ItemSearch.model_validate({'no_qualifiers': 'true'})
+
+    assert search.no_qualifiers is True
+
+
+def test_item_search_no_qualifiers_with_qualifiers_rejected() -> None:
+    with pytest.raises(ValidationError, match='no qualifiers and specific qualifiers'):
+        schemas.ItemSearch.model_validate(
+            {'no_qualifiers': 'true', 'qualifiers': ['FIRST_EDITION']},
+        )

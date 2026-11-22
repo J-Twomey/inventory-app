@@ -265,6 +265,25 @@ def test_search_for_items_simple_case(
     assert result[0].name == 'two'
 
 
+def test_search_for_items_no_qualifiers_returns_only_items_without_qualifiers(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    plain = item_factory.get(idx=1, name='plain', qualifiers=[])
+    qualified = item_factory.get(
+        idx=2,
+        name='qualified',
+        qualifiers=[item_enums.Qualifier.FIRST_EDITION],
+    )
+    db_session.add_all([plain, qualified])
+    db_session.flush()
+
+    search_params = schemas.ItemSearch(no_qualifiers=True)
+    result = crud.search_for_items(db_session, search_params)
+
+    assert [item.name for item in result] == ['plain']
+
+
 def test_search_for_items_multiple_search_criteria(
     db_session: Session,
     item_factory: ItemFactory,

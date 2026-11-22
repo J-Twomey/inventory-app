@@ -215,6 +215,7 @@ class ItemSearch(BaseModel):
     category: Annotated[Category | None, enum_by_name(Category)] = None
     language: Annotated[Language | None, enum_by_name(Language)] = None
     qualifiers: list[Annotated[Qualifier, enum_by_name(Qualifier)]] = []
+    no_qualifiers: bool | None = None
     details: str | None = None
     purchase_date_min: date | None = None
     purchase_date_max: date | None = None
@@ -253,6 +254,12 @@ class ItemSearch(BaseModel):
         if isinstance(data, dict):
             return {k: v for k, v in data.items() if v is not None and v != ''}
         return data
+
+    @model_validator(mode='after')
+    def check_no_qualifiers_not_combined_with_qualifiers(self) -> Self:
+        if self.no_qualifiers and self.qualifiers:
+            raise ValueError('Cannot search for items with no qualifiers and specific qualifiers')
+        return self
 
 
 class ItemForSubmissionForm(BaseModel):
