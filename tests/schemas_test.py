@@ -97,6 +97,7 @@ def test_item_create_list_date_not_before_purchase_date(
         purchase_date=date(2025, 5, 5),
         status=item_enums.Status.LISTED,
         list_date=date(2025, 5, 6),
+        selling_platform=item_enums.SellingPlatform.EBAY,
         list_price=1.0,
         list_type=item_enums.ListingType.FIXED,
     )
@@ -110,6 +111,7 @@ def test_item_create_list_date_before_purchase_date(
             purchase_date=date(2025, 5, 5),
             status=item_enums.Status.LISTED,
             list_date=date(2025, 5, 4),
+            selling_platform=item_enums.SellingPlatform.EBAY,
             list_price=1.0,
             list_type=item_enums.ListingType.FIXED,
         )
@@ -133,7 +135,7 @@ def test_item_create_sale_date_not_before_list_date(
         sale_total=1.0,
         shipping=0.0,
         sale_fee=0.0,
-        usd_to_jpy_rate=100,
+        jpy_exchange_rate=100,
     )
 
 
@@ -149,7 +151,7 @@ def test_item_create_sale_date_before_list_date(item_create_factory: ItemCreateF
             sale_total=1.0,
             shipping=0.0,
             sale_fee=0.0,
-            usd_to_jpy_rate=100,
+            jpy_exchange_rate=100,
         )
     error_msg = e.value.errors()[0]['msg']
     assert (
@@ -203,7 +205,7 @@ def test_check_required_fields_based_on_status_no_error(
         sale_total=1.0,
         shipping=0.0,
         sale_fee=0.0,
-        usd_to_jpy_rate=100,
+        jpy_exchange_rate=100,
     )
 
 
@@ -221,7 +223,7 @@ def test_check_required_fields_based_on_status_error_case(
             sale_total=None,
             shipping=0.0,
             sale_fee=0.0,
-            usd_to_jpy_rate=100,
+            jpy_exchange_rate=100,
         )
     error_msg = e.value.errors()[0]['msg']
     assert "Status CLOSED requires the following missing fields: ['sale_total']" in error_msg
@@ -269,6 +271,7 @@ def test_appropriate_listing_type_no_error_is_listed(
         status=item_enums.Status.LISTED,
         list_type=item_enums.ListingType.FIXED,
         list_date=date(2025, 5, 6),
+        selling_platform=item_enums.SellingPlatform.EBAY,
         list_price=1.0,
     )
 
@@ -286,7 +289,7 @@ def test_appropriate_listing_type_no_error_is_closed(
         sale_total=1.0,
         sale_fee=0.1,
         shipping=0.1,
-        usd_to_jpy_rate=150.0,
+        jpy_exchange_rate=150.0,
     )
 
 
@@ -300,6 +303,7 @@ def test_appropriate_listing_type_listing_error(item_create_factory: ItemCreateF
             status=item_enums.Status.LISTED,
             list_type=item_enums.ListingType.NO_LIST,
             list_date=date(2025, 5, 6),
+            selling_platform=item_enums.SellingPlatform.EBAY,
             list_price=1.0,
         )
 
@@ -332,7 +336,7 @@ def test_appropriate_group_discount_no_error(item_create_factory: ItemCreateFact
         sale_total=1.0,
         sale_fee=0.1,
         shipping=0.1,
-        usd_to_jpy_rate=150.0,
+        jpy_exchange_rate=150.0,
         group_discount=True,
     )
 
@@ -366,6 +370,7 @@ def test_appropriate_audit_target_listing_error(item_create_factory: ItemCreateF
             intent=item_enums.Intent.SELL,
             list_type=item_enums.ListingType.AUCTION,
             list_date=date(2025, 5, 6),
+            selling_platform=item_enums.SellingPlatform.EBAY,
             list_price=1.0,
             audit_target=True,
         )
@@ -387,7 +392,7 @@ def test_appropriate_audit_target_closed_error(item_create_factory: ItemCreateFa
             sale_total=1.0,
             sale_fee=0.1,
             shipping=0.1,
-            usd_to_jpy_rate=150.0,
+            jpy_exchange_rate=150.0,
             audit_target=True,
         )
 
@@ -438,7 +443,7 @@ def test_item_create_parses_form_string_values() -> None:
             'sale_date': '',
             'shipping': '',
             'sale_fee': '',
-            'usd_to_jpy_rate': '',
+            'jpy_exchange_rate': '',
             'object_variant': 'STANDARD',
             'audit_target': 'on',
         },
@@ -585,6 +590,7 @@ def test_appropriate_status_based_on_intent_resub_listed_rejected(
             list_price=10.0,
             list_type=item_enums.ListingType.FIXED,
             list_date=date(2025, 6, 1),
+            selling_platform=item_enums.SellingPlatform.EBAY,
         )
 
 
@@ -599,4 +605,141 @@ def test_appropriate_status_based_on_intent_resub_submitted_rejected(
             status=item_enums.Status.SUBMITTED,
             intent=item_enums.Intent.RESUB,
             purchase_grade=9.0,
+        )
+
+
+def test_item_create_listed_without_selling_platform_rejected(
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match=r"Status LISTED requires the following missing fields: \['selling_platform'\]",
+    ):
+        item_create_factory.get(
+            status=item_enums.Status.LISTED,
+            list_price=10.0,
+            list_type=item_enums.ListingType.FIXED,
+            list_date=date(2025, 6, 1),
+        )
+
+
+def test_item_create_closed_with_selling_platform_allowed(
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    item = item_create_factory.get(
+        status=item_enums.Status.CLOSED,
+        list_type=item_enums.ListingType.AUCTION,
+        list_date=date(2025, 5, 6),
+        list_price=1.0,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        sale_date=date(2025, 5, 6),
+        sale_total=1.0,
+        sale_fee=0.1,
+        shipping=0.1,
+        jpy_exchange_rate=150.0,
+    )
+    assert item.selling_platform == item_enums.SellingPlatform.EBAY
+
+
+@pytest.mark.parametrize(
+    'status',
+    [
+        pytest.param(item_enums.Status.STORAGE, id='storage'),
+        pytest.param(item_enums.Status.VAULT, id='vault'),
+        pytest.param(item_enums.Status.ORDER, id='order'),
+    ],
+)
+def test_item_create_selling_platform_on_unlisted_status_rejected(
+    item_create_factory: ItemCreateFactory,
+    status: item_enums.Status,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match=rf'Status {status.name} requires the following fields to be null: '
+        r"\['selling_platform'\]",
+    ):
+        item_create_factory.get(
+            status=status,
+            selling_platform=item_enums.SellingPlatform.EBAY,
+        )
+
+
+@pytest.mark.parametrize(
+    'platform',
+    [pytest.param(p, id=p.name.lower()) for p in item_enums.SellingPlatform],
+)
+def test_item_search_parses_selling_platform(platform: item_enums.SellingPlatform) -> None:
+    search = schemas.ItemSearch.model_validate({'selling_platform': platform.name})
+
+    assert search.selling_platform == platform
+
+
+@pytest.mark.parametrize(
+    ('selling_platform', 'jpy_exchange_rate'),
+    [
+        pytest.param(item_enums.SellingPlatform.MERCARI, 1.0, id='jpy_sale_rate_1'),
+        pytest.param(item_enums.SellingPlatform.EBAY, 150.0, id='usd_sale'),
+        pytest.param(None, 150.0, id='no_platform_usd_sale'),
+    ],
+)
+def test_exchange_rate_matches_sale_currency_ok(
+    item_create_factory: ItemCreateFactory,
+    selling_platform: item_enums.SellingPlatform | None,
+    jpy_exchange_rate: float,
+) -> None:
+    item_create_factory.get(
+        status=item_enums.Status.CLOSED,
+        list_type=item_enums.ListingType.FIXED,
+        list_date=date(2025, 5, 6),
+        list_price=1.0,
+        selling_platform=selling_platform,
+        sale_date=date(2025, 5, 6),
+        sale_total=1.0,
+        sale_fee=0.1,
+        shipping=0.1,
+        jpy_exchange_rate=jpy_exchange_rate,
+    )
+
+
+@pytest.mark.parametrize(
+    ('selling_platform', 'jpy_exchange_rate', 'match'),
+    [
+        pytest.param(
+            item_enums.SellingPlatform.MERCARI,
+            150.0,
+            r'Items sold in JPY must have an exchange rate of 1 \(got 150.0\)',
+            id='jpy_sale_with_usd_rate',
+        ),
+        pytest.param(
+            item_enums.SellingPlatform.EBAY,
+            1.0,
+            'Items sold in USD cannot have an exchange rate of 1',
+            id='usd_sale_with_rate_1',
+        ),
+        pytest.param(
+            None,
+            1.0,
+            'Items sold in USD cannot have an exchange rate of 1',
+            id='no_platform_with_rate_1',
+        ),
+    ],
+)
+def test_exchange_rate_matches_sale_currency_rejected(
+    item_create_factory: ItemCreateFactory,
+    selling_platform: item_enums.SellingPlatform | None,
+    jpy_exchange_rate: float,
+    match: str,
+) -> None:
+    with pytest.raises(ValidationError, match=match):
+        item_create_factory.get(
+            status=item_enums.Status.CLOSED,
+            list_type=item_enums.ListingType.FIXED,
+            list_date=date(2025, 5, 6),
+            list_price=1.0,
+            selling_platform=selling_platform,
+            sale_date=date(2025, 5, 6),
+            sale_total=1.0,
+            sale_fee=0.1,
+            shipping=0.1,
+            jpy_exchange_rate=jpy_exchange_rate,
         )

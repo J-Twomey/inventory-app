@@ -76,7 +76,7 @@ def create_item(
         exclude={
             'total_cost',
             'total_fees',
-            'return_usd',
+            'sale_return',
             'return_jpy',
             'net_jpy',
             'net_percent',

@@ -75,6 +75,8 @@ from .item_enums import (
     Qualifier,
     RefundReason,
     RemunerationSource,
+    SaleCurrency,
+    SellingPlatform,
     Status,
 )
 from .models import Item
@@ -160,6 +162,7 @@ def view_items(
             'intent_enum': Intent,
             'grading_company_enum': GradingCompany,
             'list_type_enum': ListingType,
+            'selling_platform_enum': SellingPlatform,
             'object_variant_enum': ObjectVariant,
             'show_limit': show_limit,
             'prev_url': prev_url,
@@ -182,6 +185,7 @@ def show_add_item_form(request: Request) -> Response:
             'intent_enum': Intent,
             'grading_company_enum': GradingCompany,
             'list_type_enum': ListingType,
+            'selling_platform_enum': SellingPlatform,
             'object_variant_enum': ObjectVariant,
         },
     )
@@ -228,6 +232,7 @@ def open_edit_item_form(
             'intent_enum': Intent,
             'grading_company_enum': GradingCompany,
             'list_type_enum': ListingType,
+            'selling_platform_enum': SellingPlatform,
             'object_variant_enum': ObjectVariant,
         },
     )
@@ -264,6 +269,7 @@ def submit_edit_item(
                 'intent_enum': Intent,
                 'grading_company_enum': GradingCompany,
                 'list_type_enum': ListingType,
+                'selling_platform_enum': SellingPlatform,
                 'object_variant_enum': ObjectVariant,
                 'error_message': str(e),
             },
@@ -914,6 +920,12 @@ def format_yen(value: float | None) -> str:
     return f'¥{value:,.0f}'
 
 
+def format_sale_amount(value: float | None, currency: SaleCurrency) -> str:
+    if currency == SaleCurrency.JPY:
+        return format_yen(value)
+    return format_dollar(value)
+
+
 def format_yen_with_decimal(value: float | None) -> str:
     if value is None:
         return ''
@@ -934,9 +946,18 @@ def format_grading_company_enum(e: GradingCompany) -> str:
     return e.name if e else ''
 
 
+def format_selling_platform_enum(e: SellingPlatform | None) -> str:
+    if e is None:
+        return ''
+    special_words = {'EBAY': 'eBay', 'USD': 'USD', 'JPY': 'JPY'}
+    return ' '.join(special_words.get(w, w.title()) for w in e.name.split('_'))
+
+
 templates.env.filters['dollar'] = format_dollar
 templates.env.filters['yen'] = format_yen
+templates.env.filters['sale_amount'] = format_sale_amount
 templates.env.filters['decimal_yen'] = format_yen_with_decimal
 templates.env.filters['percent'] = format_percent
 templates.env.filters['enum'] = format_enum
 templates.env.filters['grading_company_enum_format'] = format_grading_company_enum
+templates.env.filters['selling_platform_enum_format'] = format_selling_platform_enum

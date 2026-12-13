@@ -40,6 +40,8 @@ from .item_enums import (
     Qualifier,
     RefundReason,
     RemunerationSource,
+    SaleCurrency,
+    SellingPlatform,
     Status,
 )
 
@@ -84,11 +86,15 @@ class Item(Base):
     list_price: NullableFloat = NullableFloatColumn()
     list_type: Mapped[ListingType] = mapped_column(EnumInt(ListingType), nullable=False)
     list_date: NullableDate = NullableDateColumn()
+    selling_platform: Mapped[SellingPlatform | None] = mapped_column(
+        EnumInt(SellingPlatform),
+        nullable=True,
+    )
     sale_total: NullableFloat = NullableFloatColumn()
     sale_date: NullableDate = NullableDateColumn()
     shipping: NullableFloat = NullableFloatColumn()
     sale_fee: NullableFloat = NullableFloatColumn()
-    usd_to_jpy_rate: NullableFloat = NullableFloatColumn()
+    jpy_exchange_rate: NullableFloat = NullableFloatColumn()
     group_discount: Mapped[bool] = mapped_column(Boolean)
     object_variant: Mapped[ObjectVariant] = mapped_column(EnumInt(ObjectVariant), nullable=False)
     audit_target: Mapped[bool] = mapped_column(Boolean)
@@ -293,15 +299,22 @@ class Item(Base):
             else_=null(),
         )
 
+    @property
+    def sale_currency(self) -> SaleCurrency:
+        # Items without a selling platform predate JPY sales, so were all sold in USD
+        if self.selling_platform is None:
+            return SaleCurrency.USD
+        return self.selling_platform.sale_currency
+
     @hybrid_property
-    def return_usd(self) -> float | None:
+    def sale_return(self) -> float | None:
         if self.sale_total is None or self.total_fees is None:
             return None
         return round(self.sale_total - self.total_fees, 2)
 
-    @return_usd.inplace.expression
+    @sale_return.inplace.expression
     @classmethod
-    def _return_usd_expression(cls) -> ColumnElement[float | None]:
+    def _sale_return_expression(cls) -> ColumnElement[float | None]:
         return case(
             (
                 (cls.sale_total.is_not(None)) & (cls.total_fees.is_not(None)),
@@ -312,17 +325,17 @@ class Item(Base):
 
     @hybrid_property
     def return_jpy(self) -> int | None:
-        if self.return_usd is None or self.usd_to_jpy_rate is None:
+        if self.sale_return is None or self.jpy_exchange_rate is None:
             return None
-        return round(self.return_usd * self.usd_to_jpy_rate)
+        return round(self.sale_return * self.jpy_exchange_rate)
 
     @return_jpy.inplace.expression
     @classmethod
     def _return_jpy_expression(cls) -> ColumnElement[int | None]:
         return case(
             (
-                (cls.return_usd.is_not(None)) & (cls.usd_to_jpy_rate.is_not(None)),
-                cast(func.round(cls.return_usd * cls.usd_to_jpy_rate, 0), Integer),
+                (cls.sale_return.is_not(None)) & (cls.jpy_exchange_rate.is_not(None)),
+                cast(func.round(cls.sale_return * cls.jpy_exchange_rate, 0), Integer),
             ),
             else_=null(),
         )

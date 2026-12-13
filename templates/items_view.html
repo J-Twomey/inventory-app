@@ -280,6 +280,18 @@
             {% endfor %}
           </select>
         </div>
+
+        <div class="label-row">
+          <label for="selling_platform">Selling Platform:</label>
+          <select name="selling_platform" id="selling_platform_search_select">
+            <option value="">Any</option>
+            {% for selling_platform in selling_platform_enum %}
+              <option value="{{ selling_platform.name }}" {% if form_data and form_data.selling_platform == selling_platform %}selected{% endif %}>
+                {{ selling_platform | selling_platform_enum_format }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
       </div>
 
       <div class="label-block sale">

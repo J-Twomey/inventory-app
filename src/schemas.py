@@ -29,6 +29,8 @@ from .item_enums import (
     Qualifier,
     RefundReason,
     RemunerationSource,
+    SaleCurrency,
+    SellingPlatform,
     Status,
 )
 
@@ -73,11 +75,12 @@ class ItemBase(BaseModel):
     list_price: float | None = None
     list_type: Annotated[ListingType | None, enum_by_name(ListingType)] = None
     list_date: date | None = None
+    selling_platform: Annotated[SellingPlatform | None, enum_by_name(SellingPlatform)] = None
     sale_total: float | None = None
     sale_date: date | None = None
     shipping: float | None = None
     sale_fee: float | None = None
-    usd_to_jpy_rate: float | None = None
+    jpy_exchange_rate: float | None = None
     group_discount: bool = False
     object_variant: Annotated[ObjectVariant | None, enum_by_name(ObjectVariant)] = None
     audit_target: bool = False
@@ -134,6 +137,23 @@ class ItemCreate(ItemBase):
             raise ValueError(
                 f'Status {self.status.name} requires the following missing fields: {missing}',
             )
+        return self
+
+    @model_validator(mode='after')
+    def exchange_rate_matches_sale_currency(self) -> Self:
+        if self.jpy_exchange_rate is None:
+            return self
+        if self.selling_platform is None:
+            currency = SaleCurrency.USD
+        else:
+            currency = self.selling_platform.sale_currency
+        if currency == SaleCurrency.JPY and self.jpy_exchange_rate != 1:
+            raise ValueError(
+                f'Items sold in JPY must have an exchange rate of 1 '
+                f'(got {self.jpy_exchange_rate})',
+            )
+        if currency == SaleCurrency.USD and self.jpy_exchange_rate == 1:
+            raise ValueError('Items sold in USD cannot have an exchange rate of 1')
         return self
 
     @model_validator(mode='after')
@@ -234,6 +254,7 @@ class ItemSearch(BaseModel):
     list_type: Annotated[ListingType | None, enum_by_name(ListingType)] = None
     list_date_min: date | None = None
     list_date_max: date | None = None
+    selling_platform: Annotated[SellingPlatform | None, enum_by_name(SellingPlatform)] = None
     sale_total_min: float | None = None
     sale_total_max: float | None = None
     sale_date_min: date | None = None

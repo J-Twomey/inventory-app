@@ -19,7 +19,7 @@
         <th style="min-width: 48px;">S. Total</th>
         <th style="min-width: 66px;">S. Date</th>
         <th style="min-width: 48px;">T. Fees</th>
-        <th>Ret. $</th>
+        <th>Ret.</th>
         <th>Ret. ¥</th>
         <th>Net ¥</th>
         <th>Net %</th>
@@ -77,22 +77,22 @@
         </td>
         {% if not selection_mode %}
           <td class="right-aligned {{ 'faint' if item.list_price is none else '' }}">
-            {{ '' if item.list_price is none else item.list_price | dollar }}
+            {{ '' if item.list_price is none else item.list_price | sale_amount(item.sale_currency) }}
           </td>
           <td class="{{ 'faint' if item.list_date is none else '' }}">
             {{ '' if item.list_date is none else item.list_date }}
           </td>
           <td class="right-aligned {{ 'faint' if item.sale_total is none else '' }}">
-            {{ '' if item.sale_total is none else item.sale_total | dollar }}
+            {{ '' if item.sale_total is none else item.sale_total | sale_amount(item.sale_currency) }}
           </td>
           <td class="{{ 'faint' if item.sale_date is none else '' }}">
             {{ '' if item.sale_date is none else item.sale_date }}
           </td>
           <td class="right-aligned {{ 'faint' if item.total_fees is none else '' }}">
-            {{ '' if item.total_fees is none else item.total_fees | dollar }}
+            {{ '' if item.total_fees is none else item.total_fees | sale_amount(item.sale_currency) }}
           </td>
-          <td class="right-aligned {{ 'faint' if item.return_usd is none else '' }}">
-            {{ '' if item.return_usd is none else item.return_usd | dollar }}
+          <td class="right-aligned {{ 'faint' if item.sale_return is none else '' }}">
+            {{ '' if item.sale_return is none else item.sale_return | sale_amount(item.sale_currency) }}
           </td>
           <td class="right-aligned {{ 'faint' if item.return_jpy is none else '' }}">
             {{ '' if item.return_jpy is none else item.return_jpy | yen }}
@@ -155,9 +155,9 @@
           <strong>Audit Item:</strong> {{ item.audit_target }}<br>
           <strong>Import Fee:</strong> {{ item.import_fee | yen }}<br>
           <strong>List Type:</strong> {{ item.list_type | enum | replace('_', ' ')}}<br>
-          <strong>Exchange Rate:</strong> {{ item.usd_to_jpy_rate | decimal_yen }}<br>
-          <strong>Shipping:</strong> {{ item.shipping | dollar }}<br>
-          <strong>Sale Fee:</strong> {{ item.sale_fee | dollar }}<br>
+          <strong>Exchange Rate:</strong> {{ item.jpy_exchange_rate | decimal_yen }}<br>
+          <strong>Shipping:</strong> {{ item.shipping | sale_amount(item.sale_currency) }}<br>
+          <strong>Sale Fee:</strong> {{ item.sale_fee | sale_amount(item.sale_currency) }}<br>
           <strong>Group Discount:</strong> {{ item.group_discount }}<br>
           <strong>Object Variant:</strong> {{ item.object_variant | enum }}<br>
           <strong>Purchase Grading Company:</strong> {{ item.purchase_grading_company | grading_company_enum_format }}<br>

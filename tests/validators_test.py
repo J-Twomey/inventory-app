@@ -276,7 +276,7 @@ def test_check_item_valid_after_update_ok(item_factory: ItemFactory) -> None:
         sale_date=date(2025, 6, 2),
         shipping=1.0,
         sale_fee=1.0,
-        usd_to_jpy_rate=140.0,
+        jpy_exchange_rate=140.0,
     )
     validators.check_item_valid_after_update(item, update)
 
@@ -308,7 +308,7 @@ def test_check_item_valid_after_update_date_conflict(item_factory: ItemFactory) 
         sale_date=date(2025, 6, 2),
         shipping=1.0,
         sale_fee=1.0,
-        usd_to_jpy_rate=140.0,
+        jpy_exchange_rate=140.0,
     )
     update = ItemUpdate(sale_date=date(2025, 5, 20))
     with pytest.raises(ValueError, match='Sale date cannot be before listing date'):

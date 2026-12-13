@@ -110,6 +110,16 @@
   <label>List Date:</label>
   <input type="date" name="list_date"><br><br>
 
+  <label>Selling Platform:</label>
+  <select name="selling_platform">
+    <option value=""></option>
+    {% for selling_platform in selling_platform_enum %}
+      <option value="{{ selling_platform.name }}">
+        {{ selling_platform | selling_platform_enum_format }}
+      </option>
+    {% endfor %}
+  </select><br><br>
+
   <label>Sale Total:</label>
   <input type="number" name="sale_total" step="any"><br><br>
 
@@ -122,8 +132,8 @@
   <label>Sale Fee:</label>
   <input type="number" name="sale_fee" step="any"><br><br>
 
-  <label>USD to JPY Rate:</label>
-  <input type="number" name="usd_to_jpy_rate" step="any"><br><br>
+  <label>JPY Exchange Rate (1 for JPY sales):</label>
+  <input type="number" name="jpy_exchange_rate" step="any"><br><br>
 
   <label>Group Discount:</label>
   <input type="checkbox" name="group_discount"><br><br>

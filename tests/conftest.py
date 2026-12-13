@@ -102,11 +102,12 @@ class ItemTD(TypedDict, total=False):
     list_price: float | None
     list_type: item_enums.ListingType
     list_date: date | None
+    selling_platform: item_enums.SellingPlatform | None
     sale_total: float | None
     sale_date: date | None
     shipping: float | None
     sale_fee: float | None
-    usd_to_jpy_rate: float | None
+    jpy_exchange_rate: float | None
     group_discount: bool
     object_variant: item_enums.ObjectVariant
     audit_target: bool
@@ -134,11 +135,12 @@ class ItemFactory:
         list_price: float | None = None,
         list_type: item_enums.ListingType = item_enums.ListingType.NO_LIST,
         list_date: date | None = None,
+        selling_platform: item_enums.SellingPlatform | None = None,
         sale_total: float | None = None,
         sale_date: date | None = None,
         shipping: float | None = None,
         sale_fee: float | None = None,
-        usd_to_jpy_rate: float | None = None,
+        jpy_exchange_rate: float | None = None,
         group_discount: bool = False,
         object_variant: item_enums.ObjectVariant = item_enums.ObjectVariant.STANDARD,
         audit_target: bool = False,
@@ -165,11 +167,12 @@ class ItemFactory:
             list_price=list_price,
             list_type=list_type,
             list_date=list_date,
+            selling_platform=selling_platform,
             sale_total=sale_total,
             sale_date=sale_date,
             shipping=shipping,
             sale_fee=sale_fee,
-            usd_to_jpy_rate=usd_to_jpy_rate,
+            jpy_exchange_rate=jpy_exchange_rate,
             group_discount=group_discount,
             object_variant=object_variant,
             audit_target=audit_target,
@@ -190,11 +193,12 @@ def closed_item(item_factory: ItemFactory) -> Item:
         list_type=item_enums.ListingType.AUCTION,
         list_price=2000.0,
         list_date=date(2026, 1, 1),
+        selling_platform=item_enums.SellingPlatform.EBAY,
         sale_total=3000.0,
         sale_date=date(2026, 2, 1),
         shipping=500.0,
         sale_fee=300.0,
-        usd_to_jpy_rate=150.0,
+        jpy_exchange_rate=150.0,
     )
 
 
@@ -218,11 +222,12 @@ class ItemBaseFactory:
         list_price: float | None = None,
         list_type: item_enums.ListingType = item_enums.ListingType.NO_LIST,
         list_date: date | None = None,
+        selling_platform: item_enums.SellingPlatform | None = None,
         sale_total: float | None = None,
         sale_date: date | None = None,
         shipping: float | None = None,
         sale_fee: float | None = None,
-        usd_to_jpy_rate: float | None = None,
+        jpy_exchange_rate: float | None = None,
         group_discount: bool = False,
         object_variant: item_enums.ObjectVariant = item_enums.ObjectVariant.STANDARD,
         audit_target: bool = False,
@@ -248,11 +253,12 @@ class ItemBaseFactory:
             list_price=list_price,
             list_type=list_type,
             list_date=list_date,
+            selling_platform=selling_platform,
             sale_total=sale_total,
             sale_date=sale_date,
             shipping=shipping,
             sale_fee=sale_fee,
-            usd_to_jpy_rate=usd_to_jpy_rate,
+            jpy_exchange_rate=jpy_exchange_rate,
             group_discount=group_discount,
             object_variant=object_variant,
             audit_target=audit_target,
@@ -285,11 +291,12 @@ class ItemCreateFactory:
         list_price: float | None = None,
         list_type: item_enums.ListingType = item_enums.ListingType.NO_LIST,
         list_date: date | None = None,
+        selling_platform: item_enums.SellingPlatform | None = None,
         sale_total: float | None = None,
         sale_date: date | None = None,
         shipping: float | None = None,
         sale_fee: float | None = None,
-        usd_to_jpy_rate: float | None = None,
+        jpy_exchange_rate: float | None = None,
         group_discount: bool = False,
         object_variant: item_enums.ObjectVariant = item_enums.ObjectVariant.STANDARD,
         audit_target: bool = False,
@@ -315,11 +322,12 @@ class ItemCreateFactory:
             list_price=list_price,
             list_type=list_type,
             list_date=list_date,
+            selling_platform=selling_platform,
             sale_total=sale_total,
             sale_date=sale_date,
             shipping=shipping,
             sale_fee=sale_fee,
-            usd_to_jpy_rate=usd_to_jpy_rate,
+            jpy_exchange_rate=jpy_exchange_rate,
             group_discount=group_discount,
             object_variant=object_variant,
             audit_target=audit_target,

@@ -485,7 +485,7 @@ def test_total_fees(
         pytest.param(10.35, 5.54, 8.66, -3.85, id='net_negative'),
     ],
 )
-def test_return_usd(
+def test_sale_return(
     db_session: Session,
     item_factory: ItemFactory,
     sale_total: float | None,
@@ -495,23 +495,24 @@ def test_return_usd(
 ) -> None:
     item = item_factory.get(sale_total=sale_total, shipping=shipping, sale_fee=sale_fee)
     # Python side
-    assert item.return_usd == expected_return
+    assert item.sale_return == expected_return
     # DB side
     db_session.add(item)
     db_session.commit()
     db_item = crud.get_item(db=db_session, item_id=item.id)
     assert db_item is not None
-    assert db_item.return_usd == expected_return
+    assert db_item.sale_return == expected_return
 
 
 @pytest.mark.parametrize(
-    ('sale_total', 'shipping', 'sale_fee', 'usd_to_jpy_rate', 'expected_return'),
+    ('sale_total', 'shipping', 'sale_fee', 'jpy_exchange_rate', 'expected_return'),
     [
         pytest.param(None, None, None, None, None, id='no_fees'),
-        pytest.param(9.64, 3.21, None, 140.55, None, id='no_return_usd'),
+        pytest.param(9.64, 3.21, None, 140.55, None, id='no_sale_return'),
         pytest.param(9.64, 3.21, 2.87, None, None, id='no_exchange_rate'),
         pytest.param(9.64, 3.21, 2.87, 140.55, 500, id='net_positive'),
         pytest.param(5.49, 3.27, 2.99, 140.55, -108, id='net_negative'),
+        pytest.param(5500.0, 230.0, 550.0, 1.0, 4720, id='jpy_sale'),
     ],
 )
 def test_return_jpy(
@@ -520,14 +521,14 @@ def test_return_jpy(
     sale_total: float | None,
     shipping: float | None,
     sale_fee: float | None,
-    usd_to_jpy_rate: float | None,
+    jpy_exchange_rate: float | None,
     expected_return: int | None,
 ) -> None:
     item = item_factory.get(
         sale_total=sale_total,
         shipping=shipping,
         sale_fee=sale_fee,
-        usd_to_jpy_rate=usd_to_jpy_rate,
+        jpy_exchange_rate=jpy_exchange_rate,
     )
     # Python side
     assert item.return_jpy == expected_return
@@ -546,7 +547,7 @@ def test_return_jpy(
         'sale_total',
         'shipping',
         'sale_fee',
-        'usd_to_jpy_rate',
+        'jpy_exchange_rate',
         'expected_net',
     ),
     [
@@ -564,7 +565,7 @@ def test_net_jpy(
     sale_total: float | None,
     shipping: float | None,
     sale_fee: float | None,
-    usd_to_jpy_rate: float | None,
+    jpy_exchange_rate: float | None,
     expected_net: int | None,
 ) -> None:
     item = item_with_submissions_factory(
@@ -578,7 +579,7 @@ def test_net_jpy(
         sale_total=sale_total,
         shipping=shipping,
         sale_fee=sale_fee,
-        usd_to_jpy_rate=usd_to_jpy_rate,
+        jpy_exchange_rate=jpy_exchange_rate,
     )
     # Python side
     assert item.net_jpy == expected_net
@@ -595,7 +596,7 @@ def test_net_jpy(
         'sale_total',
         'shipping',
         'sale_fee',
-        'usd_to_jpy_rate',
+        'jpy_exchange_rate',
         'expected_percent',
     ),
     [
@@ -614,7 +615,7 @@ def test_net_percent(
     sale_total: float | None,
     shipping: float | None,
     sale_fee: float | None,
-    usd_to_jpy_rate: float | None,
+    jpy_exchange_rate: float | None,
     expected_percent: float | None,
 ) -> None:
     item = item_with_submissions_factory(
@@ -628,7 +629,7 @@ def test_net_percent(
         sale_total=sale_total,
         shipping=shipping,
         sale_fee=sale_fee,
-        usd_to_jpy_rate=usd_to_jpy_rate,
+        jpy_exchange_rate=jpy_exchange_rate,
     )
     # Python side
     assert item.net_percent == expected_percent
@@ -663,7 +664,7 @@ def test_submission_profit_on_sold(
         sale_total=20.0,
         shipping=1.0,
         sale_fee=1.0,
-        usd_to_jpy_rate=100.0,
+        jpy_exchange_rate=100.0,
     )
     submission = item.submissions[0].submission
     assert submission.profit_on_sold == expected_profit
@@ -686,3 +687,22 @@ def test_grading_record_is_newest_for_item(
         record.submission_number: record.is_newest_for_item for record in item.submissions
     }
     assert newest_flags == {1: False, 2: True}
+
+
+@pytest.mark.parametrize(
+    ('selling_platform', 'expected_currency'),
+    [
+        pytest.param(None, item_enums.SaleCurrency.USD, id='no_platform'),
+        pytest.param(item_enums.SellingPlatform.EBAY, item_enums.SaleCurrency.USD, id='ebay'),
+        pytest.param(
+            item_enums.SellingPlatform.MERCARI, item_enums.SaleCurrency.JPY, id='mercari'
+        ),
+    ],
+)
+def test_item_sale_currency(
+    item_factory: ItemFactory,
+    selling_platform: item_enums.SellingPlatform | None,
+    expected_currency: item_enums.SaleCurrency,
+) -> None:
+    item = item_factory.get(selling_platform=selling_platform)
+    assert item.sale_currency == expected_currency

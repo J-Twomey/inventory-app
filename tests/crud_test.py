@@ -22,6 +22,7 @@ from .conftest import (
     RemunerationCreateFactory,
     RemunerationFactory,
     SubmissionFactory,
+    closed_item,
     column_values,
 )
 
@@ -56,7 +57,7 @@ def test_create_item_all_nullables_provided(
         sale_date=date(2025, 10, 11),
         shipping=25.0,
         sale_fee=25.0,
-        usd_to_jpy_rate=150.0,
+        jpy_exchange_rate=150.0,
     )
     db_item = crud.create_item(db_session, item)
     item_from_db = db_session.query(models.Item).first()
@@ -1336,7 +1337,7 @@ def test_delete_grading_record_keeps_sold_item_closed(
         sale_date=date(2026, 2, 1),
         shipping=500.0,
         sale_fee=300.0,
-        usd_to_jpy_rate=150.0,
+        jpy_exchange_rate=150.0,
     )
     submission = submission_factory.get(idx=1)
     db_session.add_all([item, submission])
@@ -2962,3 +2963,74 @@ def test_delete_older_grading_record_of_resub_item_leaves_intent(
 
     db_session.refresh(item)
     assert item.intent == item_enums.Intent.RESUB
+
+
+def test_search_for_items_selling_platform(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    listed_items = [
+        item_factory.get(
+            idx=i,
+            status=item_enums.Status.LISTED,
+            list_price=10.0,
+            list_type=item_enums.ListingType.FIXED,
+            list_date=date(2025, 6, 1),
+            selling_platform=platform,
+        )
+        for i, platform in enumerate(
+            [item_enums.SellingPlatform.EBAY, item_enums.SellingPlatform.FANATICS],
+            start=1,
+        )
+    ]
+    unlisted = item_factory.get(idx=3)
+    db_session.add_all([*listed_items, unlisted])
+    db_session.flush()
+
+    search_params = schemas.ItemSearch(selling_platform=item_enums.SellingPlatform.EBAY)
+    result = crud.search_for_items(db_session, search_params)
+    assert [item.id for item in result] == [1]
+
+
+def test_edit_item_listed_to_storage_without_clearing_selling_platform_rejected(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(
+        idx=1,
+        status=item_enums.Status.LISTED,
+        list_price=10.0,
+        list_type=item_enums.ListingType.FIXED,
+        list_date=date(2025, 6, 1),
+        selling_platform=item_enums.SellingPlatform.EBAY,
+    )
+    db_session.add(item)
+    db_session.flush()
+
+    update = schemas.ItemUpdate(
+        status=item_enums.Status.STORAGE,
+        list_price=None,
+        list_date=None,
+        list_type=item_enums.ListingType.NO_LIST,
+    )
+    with pytest.raises(ValueError, match=r"to be null: \['selling_platform'\]"):
+        crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.status == item_enums.Status.LISTED
+
+
+def test_edit_item_changing_to_jpy_platform_without_changing_rate_rejected(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = closed_item(item_factory)
+    db_session.add(item)
+    db_session.flush()
+
+    update = schemas.ItemUpdate(selling_platform=item_enums.SellingPlatform.MERCARI)
+    with pytest.raises(ValueError, match='Items sold in JPY must have an exchange rate of 1'):
+        crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.selling_platform == item_enums.SellingPlatform.EBAY

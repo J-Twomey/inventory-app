@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from src import (
     crud,
     item_enums,
+    routers,
     schemas,
 )
 from src.models import (
@@ -200,6 +201,7 @@ def test_submit_edit_item_list_type_on_listed_item(
         list_type=item_enums.ListingType.FIXED,
         list_price=2000.0,
         list_date=date(2026, 1, 1),
+        selling_platform=item_enums.SellingPlatform.EBAY,
     )
     db_session.add(item)
     db_session.flush()
@@ -241,7 +243,7 @@ def test_submit_add_item_form(
             'sale_date': '',
             'shipping': '',
             'sale_fee': '',
-            'usd_to_jpy_rate': '',
+            'jpy_exchange_rate': '',
             'object_variant': 'STANDARD',
             'audit_target': 'on',
         },
@@ -525,10 +527,11 @@ def test_submit_edit_item_closed_to_non_closed_with_removing_sale_info(
             'sale_date': '',
             'shipping': '',
             'sale_fee': '',
-            'usd_to_jpy_rate': '',
+            'jpy_exchange_rate': '',
             'list_price': '',
             'list_date': '',
             'list_type': 'NO_LIST',
+            'selling_platform': '',
         },
         follow_redirects=False,
     )
@@ -538,6 +541,7 @@ def test_submit_edit_item_closed_to_non_closed_with_removing_sale_info(
     assert item.sale_total is None
     assert item.sale_date is None
     assert item.list_price is None
+    assert item.selling_platform is None
 
 
 def test_submit_edit_item_closed_to_listed_keeps_existing_list_fields(
@@ -557,7 +561,7 @@ def test_submit_edit_item_closed_to_listed_keeps_existing_list_fields(
             'sale_date': '',
             'shipping': '',
             'sale_fee': '',
-            'usd_to_jpy_rate': '',
+            'jpy_exchange_rate': '',
         },
         follow_redirects=False,
     )
@@ -1670,3 +1674,131 @@ def test_view_grading_records_resub_delete_prompt_says_grade_removed(
         'Deleting this grading record will remove its grade, and its intent will be changed '
         'to TBD.'
     ) in response.text
+
+
+def test_add_item_form_field_names_match_schema(client: TestClient) -> None:
+    response = client.get('/add_item')
+    assert form_field_names(response.text) <= set(schemas.ItemCreate.model_fields)
+
+
+def test_submit_edit_item_sets_selling_platform(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1)
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        data={
+            'status': 'LISTED',
+            'list_price': '10',
+            'list_type': 'FIXED',
+            'list_date': '2026-01-01',
+            'selling_platform': 'EBAY',
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    db_session.refresh(item)
+    assert item.selling_platform == item_enums.SellingPlatform.EBAY
+
+
+def test_view_items_search_by_selling_platform(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    listed_items = [
+        item_factory.get(
+            idx=i,
+            name=name,
+            status=item_enums.Status.LISTED,
+            list_price=10.0,
+            list_type=item_enums.ListingType.FIXED,
+            list_date=date(2025, 6, 1),
+            selling_platform=platform,
+        )
+        for i, (name, platform) in enumerate(
+            [
+                ('EBAY_ITEM', item_enums.SellingPlatform.EBAY),
+                ('FANATICS_ITEM', item_enums.SellingPlatform.FANATICS),
+            ],
+            start=1,
+        )
+    ]
+    unlisted = item_factory.get(idx=3, name='UNLISTED_ITEM')
+    db_session.add_all([*listed_items, unlisted])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'selling_platform': 'EBAY'})
+    assert response.status_code == 200
+    assert 'EBAY_ITEM' in response.text
+    assert 'FANATICS_ITEM' not in response.text
+    assert 'UNLISTED_ITEM' not in response.text
+
+
+@pytest.mark.parametrize(
+    ('platform', 'expected'),
+    [
+        pytest.param(item_enums.SellingPlatform.EBAY, 'eBay', id='ebay'),
+        pytest.param(item_enums.SellingPlatform.FANATICS, 'Fanatics', id='single_word'),
+        pytest.param(item_enums.SellingPlatform.OTHER_USD, 'Other USD', id='other_usd'),
+        pytest.param(item_enums.SellingPlatform.OTHER_JPY, 'Other JPY', id='other_jpy'),
+        pytest.param(None, '', id='none'),
+    ],
+)
+def test_format_selling_platform_enum(
+    platform: item_enums.SellingPlatform | None,
+    expected: str,
+) -> None:
+    assert routers.format_selling_platform_enum(platform) == expected
+
+
+def test_add_item_form_shows_formatted_selling_platforms(client: TestClient) -> None:
+    response = client.get('/add_item')
+    assert 'Other USD' in response.text
+    assert 'Other JPY' in response.text
+
+
+@pytest.mark.parametrize(
+    ('value', 'currency', 'expected'),
+    [
+        pytest.param(5.49, item_enums.SaleCurrency.USD, '$5.49', id='usd'),
+        pytest.param(5500.0, item_enums.SaleCurrency.JPY, '¥5,500', id='jpy'),
+        pytest.param(None, item_enums.SaleCurrency.JPY, '', id='none'),
+    ],
+)
+def test_format_sale_amount(
+    value: float | None,
+    currency: item_enums.SaleCurrency,
+    expected: str,
+) -> None:
+    assert routers.format_sale_amount(value, currency) == expected
+
+
+def test_view_items_shows_jpy_sale_in_yen(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(
+        status=item_enums.Status.CLOSED,
+        list_type=item_enums.ListingType.FIXED,
+        list_date=date(2026, 1, 1),
+        list_price=6000.0,
+        selling_platform=item_enums.SellingPlatform.MERCARI,
+        sale_date=date(2026, 1, 2),
+        sale_total=5500.0,
+        shipping=230.0,
+        sale_fee=550.0,
+        jpy_exchange_rate=1.0,
+    )
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert '¥5,500' in response.text
+    assert '$5,500.00' not in response.text

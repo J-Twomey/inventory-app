@@ -53,9 +53,15 @@ class Status(Enum):
     @property
     def required_fields(self) -> list[str]:
         mapping = {
-            Status.CLOSED: ['sale_total', 'sale_date', 'shipping', 'sale_fee', 'usd_to_jpy_rate'],
+            Status.CLOSED: [
+                'sale_total',
+                'sale_date',
+                'shipping',
+                'sale_fee',
+                'jpy_exchange_rate',
+            ],
             Status.STORAGE: [],
-            Status.LISTED: ['list_price', 'list_type', 'list_date'],
+            Status.LISTED: ['list_price', 'list_type', 'list_date', 'selling_platform'],
             Status.VAULT: [],
             Status.SUBMITTED: [],
             Status.ORDER: [],
@@ -64,8 +70,8 @@ class Status(Enum):
 
     @property
     def required_to_be_null(self) -> list[str]:
-        listing_fields = ['list_price', 'list_date']
-        sale_fields = ['sale_total', 'sale_date', 'shipping', 'sale_fee', 'usd_to_jpy_rate']
+        listing_fields = ['list_price', 'list_date', 'selling_platform']
+        sale_fields = ['sale_total', 'sale_date', 'shipping', 'sale_fee', 'jpy_exchange_rate']
         mapping = {
             Status.CLOSED: [],
             Status.STORAGE: listing_fields + sale_fields,
@@ -126,6 +132,26 @@ class ListingType(Enum):
     NO_LIST = 0
     FIXED = 1
     AUCTION = 2
+
+
+class SaleCurrency(Enum):
+    USD = 0
+    JPY = 1
+
+
+class SellingPlatform(Enum):
+    EBAY = 0
+    FANATICS = 1
+    MERCARI = 2
+    CONSIGNMENT = 3
+    SHOP = 4
+    OTHER_USD = 5
+    OTHER_JPY = 6
+
+    @property
+    def sale_currency(self) -> SaleCurrency:
+        jpy_platforms = (SellingPlatform.MERCARI, SellingPlatform.SHOP, SellingPlatform.OTHER_JPY)
+        return SaleCurrency.JPY if self in jpy_platforms else SaleCurrency.USD
 
 
 class RefundReason(Enum):
