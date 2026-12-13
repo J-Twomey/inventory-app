@@ -637,5 +637,5 @@ def form_field_names(html: str) -> set[str]:
     return set(re.findall(r'<(?:input|select|textarea)[^>]*name="(\w+)"', form))
 
 
-def expense_fields(expense: Expense) -> dict[str, object]:
-    return {c.name: getattr(expense, c.name) for c in Expense.__table__.columns if c.name != 'id'}
+def column_values(obj: Base) -> dict[str, object]:
+    return {c.name: getattr(obj, c.name) for c in obj.__table__.columns if c.name != 'id'}

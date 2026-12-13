@@ -43,7 +43,7 @@
             {{ refund.item.name if refund.item is not none else '' }}
           </td>
           <td class="centre-aligned">{{ refund.refund_date }}</td>
-          <td>{{ refund.refund_reason.name }}</td>
+          <td>{{ refund.refund_reason | enum }}</td>
           <td class="right-aligned">{{ refund.refund_amount_usd | dollar }}</td>
           <td class="right-aligned">{{ refund.refund_amount_jpy | yen }}</td>
           <td>
