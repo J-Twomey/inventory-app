@@ -30,6 +30,8 @@ from .item_enums import (
     Category,
     EnumInt,
     EnumList,
+    ExpenseSource,
+    ExpenseVariant,
     GradingCompany,
     Intent,
     Language,
@@ -566,3 +568,15 @@ class Remuneration(Base):
     )
 
     item: Mapped[Item | None] = relationship(viewonly=True)
+
+
+class Expense(Base):
+    __tablename__ = 'expenses'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_item: Mapped[str] = mapped_column(String)
+    order_type: Mapped[ExpenseVariant] = mapped_column(EnumInt(ExpenseVariant), nullable=False)
+    volume: Mapped[int] = mapped_column(Integer)
+    cost_jpy: Mapped[int] = mapped_column(Integer)
+    expense_date: Mapped[date] = mapped_column(Date)
+    expense_location: Mapped[ExpenseSource] = mapped_column(EnumInt(ExpenseSource), nullable=False)

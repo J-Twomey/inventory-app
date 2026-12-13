@@ -10,13 +10,16 @@ from src import (
     schemas,
 )
 from src.models import (
+    Expense,
     Item,
     Refund,
 )
 
 from .conftest import (
+    ExpenseFactory,
     ItemFactory,
     closed_item,
+    expense_fields,
     form_field_names,
 )
 
@@ -683,3 +686,267 @@ def test_view_refunds_shows_refund(
     assert '$12.50' in response.text
     assert 'DAMAGE' in response.text
     assert 'No refunds found.' not in response.text
+
+
+ADD_EXPENSE_FORM_DATA = {
+    'order_item': 'Toploaders',
+    'order_type': 'PACKAGING',
+    'volume': '2',
+    'cost_jpy': '1200',
+    'expense_date': '2025-06-01',
+    'expense_location': 'AMAZON',
+}
+
+
+def test_show_add_expense_form(client: TestClient) -> None:
+    response = client.get('/add_expense')
+    assert response.status_code == 200
+    assert 'Add New Expense' in response.text
+
+
+def test_add_expense_form_field_names_match_schema(client: TestClient) -> None:
+    response = client.get('/add_expense')
+    assert form_field_names(response.text) == set(schemas.ExpenseCreate.model_fields)
+
+
+def test_submit_add_expense_form_redirects_to_root(client: TestClient) -> None:
+    response = client.post('/add_expense', data=ADD_EXPENSE_FORM_DATA, follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/')
+
+
+def test_submit_add_expense_form_stores_given_values(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post('/add_expense', data=ADD_EXPENSE_FORM_DATA, follow_redirects=False)
+
+    expense = db_session.query(Expense).one()
+    assert expense_fields(expense) == {
+        'order_item': 'Toploaders',
+        'order_type': item_enums.ExpenseVariant.PACKAGING,
+        'volume': 2,
+        'cost_jpy': 1200,
+        'expense_date': date(2025, 6, 1),
+        'expense_location': item_enums.ExpenseSource.AMAZON,
+    }
+
+
+def test_submit_add_expense_form_missing_required_field_returns_422(client: TestClient) -> None:
+    response = client.post(
+        '/add_expense',
+        data={**ADD_EXPENSE_FORM_DATA, 'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert response.status_code == 422
+
+
+def test_submit_add_expense_form_missing_required_field_adds_no_row(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post(
+        '/add_expense',
+        data={**ADD_EXPENSE_FORM_DATA, 'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert db_session.query(Expense).count() == 0
+
+
+def test_view_expenses_no_expenses(client: TestClient) -> None:
+    response = client.get('/expenses_view')
+    assert 'No expenses found.' in response.text
+
+
+def test_view_expenses_shows_order_item(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(order_item='SMOKE_TEST_EXPENSE'))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'SMOKE_TEST_EXPENSE' in response.text
+
+
+def test_view_expenses_shows_formatted_order_type(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(order_type=item_enums.ExpenseVariant.POSTAGE_COST))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'Postage Cost' in response.text
+
+
+def test_view_expenses_shows_formatted_expense_location(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(expense_location=item_enums.ExpenseSource.CARD_FANATIC))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'Card Fanatic' in response.text
+
+
+def test_view_expenses_with_expense_hides_empty_message(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get())
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'No expenses found.' not in response.text
+
+
+def test_delete_expense_redirects_to_expenses_view(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_delete/{expense.id}', follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/expenses_view')
+
+
+def test_delete_expense_removes_expense(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.get(f'/expense_delete/{expense.id}', follow_redirects=False)
+    assert db_session.query(Expense).count() == 0
+
+
+def test_delete_expense_not_found(client: TestClient) -> None:
+    response = client.get('/expense_delete/100', follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_open_edit_expense_form_shows_current_order_item(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(order_item='SMOKE_TEST_EXPENSE')
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_edit/{expense.id}')
+    assert 'value="SMOKE_TEST_EXPENSE"' in response.text
+
+
+def test_open_edit_expense_form_not_found(client: TestClient) -> None:
+    response = client.get('/expense_edit/100')
+    assert response.status_code == 404
+
+
+def test_edit_expense_form_field_names_match_schema(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_edit/{expense.id}')
+    assert form_field_names(response.text) == set(schemas.ExpenseUpdate.model_fields)
+
+
+def test_submit_edit_expense_redirects_to_expenses_view(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': '2500'},
+        follow_redirects=False,
+    )
+    assert (response.status_code, response.headers['location']) == (303, '/expenses_view')
+
+
+def test_submit_edit_expense_changes_cost_jpy(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': '2500'},
+        follow_redirects=False,
+    )
+    assert expense.cost_jpy == 2500
+
+
+def test_submit_edit_expense_changes_expense_location(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'expense_location': 'RAKUTEN'},
+        follow_redirects=False,
+    )
+    assert expense.expense_location == item_enums.ExpenseSource.RAKUTEN
+
+
+def test_submit_edit_expense_cleared_required_field_shows_error(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert 'cannot be removed' in response.text
+
+
+def test_submit_edit_expense_cleared_required_field_leaves_cost_jpy(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(cost_jpy=1800)
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert expense.cost_jpy == 1800

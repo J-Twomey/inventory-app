@@ -13,6 +13,8 @@ from src import (
 )
 
 from .conftest import (
+    ExpenseCreateFactory,
+    ExpenseFactory,
     GradingRecordFactory,
     ItemCreateFactory,
     ItemFactory,
@@ -21,6 +23,7 @@ from .conftest import (
     RemunerationCreateFactory,
     RemunerationFactory,
     SubmissionFactory,
+    expense_fields,
 )
 
 
@@ -1519,3 +1522,359 @@ def test_edit_remuneration_rejects_cleared_required_field(
             remuneration_id=remuneration.id,
             remuneration_update=schemas.RemunerationUpdate(remuneration_amount_jpy=None),
         )
+
+
+def test_create_expense_adds_one_row(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    crud.create_expense(db_session, expense_create_factory.get())
+    assert db_session.query(models.Expense).count() == 1
+
+
+def test_create_expense_assigns_id(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    db_expense = crud.create_expense(db_session, expense_create_factory.get())
+    assert db_expense.id is not None
+
+
+def test_create_expense_stores_given_values(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    expense = expense_create_factory.get(
+        order_item='Toploaders',
+        order_type=item_enums.ExpenseVariant.PACKAGING,
+        volume=3,
+        cost_jpy=3200,
+        expense_date=date(2026, 4, 2),
+        expense_location=item_enums.ExpenseSource.AMAZON,
+    )
+    db_expense = crud.create_expense(db_session, expense)
+    db_session.expire_all()
+
+    assert expense_fields(db_expense) == expense.to_model_kwargs()
+
+
+def test_get_expense_returns_correct_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_expense(db_session, expenses[-1].id)
+    assert result is not None
+    assert result.id == expenses[-1].id
+
+
+def test_get_expense_no_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.get_expense(db_session, expense.id + 1) is None
+
+
+def test_get_newest_expenses_returns_in_ascending_date_order(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 3, 1), date(2026, 2, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session)
+    assert [e.expense_date for e in result] == sorted(expense_dates)
+
+
+def test_get_newest_expenses_orders_same_date_by_id(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (2, 3, 1)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session)
+    assert [e.id for e in result] == [1, 2, 3]
+
+
+def test_get_newest_expenses_skip(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session, skip=1)
+    assert [e.expense_date for e in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+
+
+def test_get_newest_expenses_limit(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session, limit=1)
+    assert [e.expense_date for e in result] == [date(2026, 3, 1)]
+
+
+def test_get_total_number_of_expenses(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    assert crud.get_total_number_of_expenses(db_session) == len(expenses)
+
+
+def test_delete_expense_by_id_returns_true(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.delete_expense_by_id(db_session, expense.id) is True
+
+
+def test_delete_expense_by_id_removes_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expense.id)
+    assert crud.get_expense(db_session, expense.id) is None
+
+
+def test_delete_expense_by_id_leaves_other_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expenses[-1].id)
+    assert crud.get_expense(db_session, expenses[0].id) is not None
+
+
+def test_delete_expense_by_id_no_expense_returns_false(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.delete_expense_by_id(db_session, expense.id + 1) is False
+
+
+def test_delete_expense_by_id_no_expense_leaves_existing_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expense.id + 1)
+    assert crud.get_expense(db_session, expense.id) is not None
+
+
+def test_edit_expense_no_expense_found(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    result = crud.edit_expense(
+        db_session,
+        expense_id=100,
+        expense_update=schemas.ExpenseUpdate(),
+    )
+    assert result == 404
+
+
+def test_edit_expense_returns_303(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    result = crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert result == 303
+
+
+def test_edit_expense_no_changes_leaves_all_fields(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+    original_fields = expense_fields(expense)
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(),
+    )
+    db_session.expire_all()
+
+    assert expense_fields(expense) == original_fields
+
+
+def test_edit_expense_changes_cost_jpy(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert expense.cost_jpy == 2500
+
+
+def test_edit_expense_leaves_expense_date(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1, expense_date=date(2026, 5, 5))
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert expense.expense_date == date(2026, 5, 5)
+
+
+def test_edit_expense_changes_order_type(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(order_type=item_enums.ExpenseVariant.PACKAGING),
+    )
+    assert expense.order_type == item_enums.ExpenseVariant.PACKAGING
+
+
+def test_edit_expense_changes_expense_location(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(
+            expense_location=item_enums.ExpenseSource.AMAZON,
+        ),
+    )
+    assert expense.expense_location == item_enums.ExpenseSource.AMAZON
+
+
+def test_edit_expense_multiple_changes(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+    expense_update = schemas.ExpenseUpdate(
+        order_item='Toploaders',
+        order_type=item_enums.ExpenseVariant.PACKAGING,
+        volume=3,
+        cost_jpy=3200,
+        expense_date=date(2026, 4, 2),
+        expense_location=item_enums.ExpenseSource.AMAZON,
+    )
+
+    crud.edit_expense(db_session, expense_id=expense.id, expense_update=expense_update)
+    db_session.expire_all()
+
+    assert expense_fields(expense) == expense_update.to_model_kwargs()
+
+
+def test_edit_expense_cleared_required_field_raises(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_expense(
+            db_session,
+            expense_id=expense.id,
+            expense_update=schemas.ExpenseUpdate(cost_jpy=None),
+        )
+
+
+def test_edit_expense_cleared_required_field_leaves_cost_jpy(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1, cost_jpy=1800)
+    db_session.add(expense)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_expense(
+            db_session,
+            expense_id=expense.id,
+            expense_update=schemas.ExpenseUpdate(cost_jpy=None),
+        )
+    assert expense.cost_jpy == 1800

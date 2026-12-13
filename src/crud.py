@@ -19,6 +19,7 @@ from .item_enums import (
     Status,
 )
 from .models import (
+    Expense,
     GradingRecord,
     Item,
     Refund,
@@ -26,6 +27,8 @@ from .models import (
     Submission,
 )
 from .schemas import (
+    ExpenseCreate,
+    ExpenseUpdate,
     GradingRecordCreate,
     GradingRecordUpdate,
     ItemCreate,
@@ -541,3 +544,78 @@ def perform_remuneration_update(
 ) -> None:
     for key, value in remuneration_update.to_model_kwargs().items():
         setattr(remuneration, key, value)
+
+
+def create_expense(
+    db: Session,
+    expense: ExpenseCreate,
+) -> Expense:
+    db_expense = Expense(**expense.to_model_kwargs())
+    db.add(db_expense)
+    db.commit()
+    db.refresh(db_expense)
+    return db_expense
+
+
+def get_newest_expenses(
+    db: Session,
+    skip: int = 0,
+    limit: int = 100,
+) -> Sequence[Expense]:
+    expenses = (
+        db.query(Expense)
+        .order_by(
+            desc(Expense.expense_date),
+            desc(Expense.id),
+        )
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return list(reversed(expenses))
+
+
+def get_total_number_of_expenses(db: Session) -> int:
+    return db.query(Expense).count()
+
+
+def get_expense(
+    db: Session,
+    expense_id: int,
+) -> Expense | None:
+    return db.query(Expense).filter(Expense.id == expense_id).first()
+
+
+def delete_expense_by_id(
+    db: Session,
+    expense_id: int,
+) -> bool:
+    expense = get_expense(db, expense_id)
+    if expense is None:
+        return False
+    db.delete(expense)
+    db.commit()
+    return True
+
+
+def edit_expense(
+    db: Session,
+    expense_id: int,
+    expense_update: ExpenseUpdate,
+) -> int:
+    expense = get_expense(db, expense_id)
+    if expense is None:
+        return 404
+    check_required_fields_not_removed(expense_update, ExpenseCreate)
+    perform_expense_update(expense, expense_update)
+    db.commit()
+    db.refresh(expense)
+    return 303
+
+
+def perform_expense_update(
+    expense: Expense,
+    expense_update: ExpenseUpdate,
+) -> None:
+    for key, value in expense_update.to_model_kwargs().items():
+        setattr(expense, key, value)

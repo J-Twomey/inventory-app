@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}Add Expense{% endblock %}
+
+{% block content %}
+  <h1>Add New Expense</h1>
+  <a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
+
+<form method="post" action="/add_expense" enctype="application/x-www-form-urlencoded">
+  <label>Order Item:</label>
+  <input type="text" name="order_item" required><br><br>
+
+  <label>Order Type:</label>
+  <select name="order_type">
+    {% for order_type in expense_variant_enum %}
+      <option value="{{ order_type.name }}">
+        {{ order_type.name.title().replace('_', ' ') }}
+      </option>
+    {% endfor %}
+  </select><br><br>
+
+  <label>Volume:</label>
+  <input type="number" name="volume" min="1" required><br><br>
+
+  <label>Cost (JPY):</label>
+  <input type="number" name="cost_jpy" required><br><br>
+
+  <label>Expense Date:</label>
+  <input type="date" name="expense_date" required><br><br>
+
+  <label>Expense Location:</label>
+  <select name="expense_location">
+    {% for expense_location in expense_source_enum %}
+      <option value="{{ expense_location.name }}">
+        {{ expense_location.name.title().replace('_', ' ') }}
+      </option>
+    {% endfor %}
+  </select><br><br>
+
+  <button type="submit">Add Expense</button>
+</form>
+{% endblock %}

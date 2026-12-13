@@ -25,22 +25,27 @@ from starlette.responses import Response
 from .crud import (
     SubmissionNotFoundError,
     SubmissionNumberConflictError,
+    create_expense,
     create_item,
     create_refund,
     create_remuneration,
     create_submission,
+    delete_expense_by_id,
     delete_grading_record_by_id,
     delete_item_by_id,
     delete_refund_by_id,
     delete_remuneration_by_id,
+    edit_expense,
     edit_grading_record,
     edit_item,
     edit_refund,
     edit_remuneration,
     edit_submission_single_field,
+    get_expense,
     get_grading_record,
     get_item,
     get_max_sub_number,
+    get_newest_expenses,
     get_newest_grading_records,
     get_newest_items,
     get_newest_refunds,
@@ -48,6 +53,7 @@ from .crud import (
     get_newest_submissions,
     get_refund,
     get_remuneration,
+    get_total_number_of_expenses,
     get_total_number_of_grading_records,
     get_total_number_of_items,
     get_total_number_of_refunds,
@@ -59,6 +65,8 @@ from .database import get_db
 from .helper_types import E
 from .item_enums import (
     Category,
+    ExpenseSource,
+    ExpenseVariant,
     GradingCompany,
     Intent,
     Language,
@@ -72,6 +80,8 @@ from .item_enums import (
 from .models import Item
 from .parsers import parse_submission_update_field
 from .schemas import (
+    ExpenseCreate,
+    ExpenseUpdate,
     GradingRecordUpdate,
     ItemCreate,
     ItemForSubmissionForm,
@@ -737,6 +747,113 @@ def submit_edit_remuneration(
             },
         )
     return RedirectResponse('/remunerations_view', status_code=edit_result)
+
+
+@router.get('/expenses_view', response_class=HTMLResponse)
+def view_expenses(
+    request: Request,
+    db: DbSession,
+    show_limit: int = 500,
+    skip: int = 0,
+) -> Response:
+    show_limit = max(1, min(show_limit, 5000))
+    skip = max(0, skip)
+    num_results = get_total_number_of_expenses(db)
+    expenses = get_newest_expenses(db, skip=skip, limit=show_limit)
+    prev_url, next_url = generate_page_urls(
+        request=request,
+        skip=skip,
+        show_limit=show_limit,
+        num_results=num_results,
+    )
+    return templates.TemplateResponse(
+        request,
+        'expenses_view.html',
+        {
+            'expenses': expenses,
+            'show_limit': show_limit,
+            'prev_url': prev_url,
+            'next_url': next_url,
+        },
+    )
+
+
+@router.get('/add_expense', response_class=HTMLResponse)
+def show_add_expense_form(request: Request) -> Response:
+    return templates.TemplateResponse(
+        request,
+        'add_expense.html',
+        {
+            'expense_variant_enum': ExpenseVariant,
+            'expense_source_enum': ExpenseSource,
+        },
+    )
+
+
+@router.post('/add_expense')
+def submit_add_expense_form(
+    expense: Annotated[ExpenseCreate, Form()],
+    db: DbSession,
+) -> RedirectResponse:
+    create_expense(db, expense)
+    return RedirectResponse(url='/', status_code=303)
+
+
+@router.get('/expense_delete/{expense_id}')
+def delete_expense(
+    expense_id: int,
+    db: DbSession,
+) -> RedirectResponse:
+    success = delete_expense_by_id(db, expense_id)
+    if not success:
+        raise HTTPException(status_code=404, detail='Expense not found')
+    return RedirectResponse(url='/expenses_view', status_code=303)
+
+
+@router.get('/expense_edit/{expense_id}', response_class=HTMLResponse)
+def open_edit_expense_form(
+    expense_id: int,
+    request: Request,
+    db: DbSession,
+) -> Response:
+    expense = get_expense(db, expense_id)
+    if expense is None:
+        raise HTTPException(status_code=404, detail='Expense not found')
+    return templates.TemplateResponse(
+        request,
+        'edit_expense.html',
+        {
+            'expense': expense,
+            'expense_variant_enum': ExpenseVariant,
+            'expense_source_enum': ExpenseSource,
+        },
+    )
+
+
+@router.post('/expense_edit/{expense_id}')
+def submit_edit_expense(
+    expense_id: int,
+    request: Request,
+    edit_params: Annotated[ExpenseUpdate, Form()],
+    db: DbSession,
+) -> Response:
+    try:
+        edit_result = edit_expense(db, expense_id, edit_params)
+    except ValueError as e:
+        expense = get_expense(db, expense_id)
+        if expense is None:
+            raise HTTPException(status_code=404, detail='Expense not found') from None
+        return templates.TemplateResponse(
+            request,
+            'edit_expense.html',
+            {
+                'expense': expense,
+                'expense_variant_enum': ExpenseVariant,
+                'expense_source_enum': ExpenseSource,
+                'error_message': str(e),
+            },
+        )
+    return RedirectResponse('/expenses_view', status_code=edit_result)
 
 
 def slice_items(

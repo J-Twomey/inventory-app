@@ -142,6 +142,24 @@ class RemunerationSource(Enum):
     OTHER = 6
 
 
+class ExpenseVariant(Enum):
+    STORAGE = 0
+    PACKAGING = 1
+    GRADING = 2
+    MEMBERSHIP = 3
+    POSTAGE_COST = 4
+    OTHER = 5
+
+
+class ExpenseSource(Enum):
+    CARD_FANATIC = 0
+    AMAZON = 1
+    RAKUTEN = 2
+    PSA = 3
+    PHYSICAL_STORE = 4
+    OTHER = 5
+
+
 class EnumList(TypeDecorator[list[E]]):
     impl = TEXT
     cache_ok = True

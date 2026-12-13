@@ -19,6 +19,8 @@ from .helper_types import (
 )
 from .item_enums import (
     Category,
+    ExpenseSource,
+    ExpenseVariant,
     GradingCompany,
     Intent,
     Language,
@@ -432,5 +434,46 @@ class RemunerationCreate(RemunerationBase):
 
 
 class RemunerationUpdate(RemunerationBase):
+    def to_model_kwargs(self) -> dict[str, Any]:
+        return self.model_dump(exclude_unset=True)
+
+
+class ExpenseBase(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+        from_attributes=True,
+    )
+
+    order_item: str | None = None
+    order_type: Annotated[ExpenseVariant | None, enum_by_name(ExpenseVariant)] = None
+    volume: int | None = None
+    cost_jpy: int | None = None
+    expense_date: date | None = None
+    expense_location: Annotated[ExpenseSource | None, enum_by_name(ExpenseSource)] = None
+
+    @field_validator('*', mode='before')
+    @classmethod
+    def empty_str_to_none(
+        cls,
+        v: T,
+    ) -> T | None:
+        if v == '':
+            return None
+        return v
+
+
+class ExpenseCreate(ExpenseBase):
+    order_item: str
+    order_type: Annotated[ExpenseVariant, enum_by_name(ExpenseVariant)]
+    volume: int
+    cost_jpy: int
+    expense_date: date
+    expense_location: Annotated[ExpenseSource, enum_by_name(ExpenseSource)]
+
+    def to_model_kwargs(self) -> dict[str, Any]:
+        return self.model_dump()
+
+
+class ExpenseUpdate(ExpenseBase):
     def to_model_kwargs(self) -> dict[str, Any]:
         return self.model_dump(exclude_unset=True)
