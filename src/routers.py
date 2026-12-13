@@ -239,9 +239,15 @@ def submit_edit_item(
     request: Request,
     edit_params: Annotated[ItemUpdate, Form()],
     db: DbSession,
+    confirm_resub_removal: bool = False,
 ) -> Response:
     try:
-        edit_result = edit_item(db, item_id, edit_params)
+        edit_result = edit_item(
+            db,
+            item_id,
+            edit_params,
+            confirm_resub_removal=confirm_resub_removal,
+        )
     except ValueError as e:
         item = get_item(db, item_id)
         if item is None:
@@ -494,8 +500,16 @@ def get_item_info_for_submission_form(
 def delete_submission_item(
     grading_record_id: int,
     db: DbSession,
+    confirm_resub_removal: bool = False,
 ) -> RedirectResponse:
-    success = delete_grading_record_by_id(db, grading_record_id)
+    try:
+        success = delete_grading_record_by_id(
+            db,
+            grading_record_id,
+            confirm_resub_removal=confirm_resub_removal,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from None
     if not success:
         raise HTTPException(status_code=404, detail='Grading record not found')
     return RedirectResponse(url='/grading_records_view', status_code=303)
@@ -526,9 +540,15 @@ def submit_edit_grading_record(
     request: Request,
     edit_params: Annotated[GradingRecordUpdate, Form()],
     db: DbSession,
+    confirm_resub_removal: bool = False,
 ) -> Response:
     try:
-        edit_result = edit_grading_record(db, grading_record_id, edit_params)
+        edit_result = edit_grading_record(
+            db,
+            grading_record_id,
+            edit_params,
+            confirm_resub_removal=confirm_resub_removal,
+        )
     except ValueError as e:
         record = get_grading_record(db, grading_record_id)
         if record is None:

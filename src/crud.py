@@ -52,9 +52,12 @@ from .validators import (
     check_item_can_return_to_submitted,
     check_item_valid_after_update,
     check_new_item_not_submitted,
+    check_new_item_resub_has_grade,
     check_no_duplicate_items_in_submission,
     check_older_record_stays_cracked,
     check_required_fields_not_removed,
+    check_resub_grade_removal_confirmed,
+    check_resub_intent_has_grade,
     check_status,
     check_status_change_to_submitted_valid,
     check_valid_grading_record_update,
@@ -68,6 +71,7 @@ def create_item(
     item: ItemCreate,
 ) -> Item:
     check_new_item_not_submitted(item)
+    check_new_item_resub_has_grade(item)
     item_data = item.to_model_kwargs(
         exclude={
             'total_cost',
@@ -137,11 +141,18 @@ def edit_item(
     db: Session,
     item_id: int,
     item_update: ItemUpdate,
+    *,
+    confirm_resub_removal: bool = False,
 ) -> int:
     item = get_item(db, item_id)
     if item is None:
         return 404
     check_required_fields_not_removed(item_update, ItemCreate)
+    item_update = release_resub_intent_if_grade_removed(
+        item,
+        item_update,
+        confirm_resub_removal=confirm_resub_removal,
+    )
     check_valid_intent_or_status_update(
         Intent(item.intent),
         Status(item.status),
@@ -151,11 +162,46 @@ def edit_item(
     if item_update.status == Status.SUBMITTED:
         check_status_change_to_submitted_valid(item)
     check_grade_intent_allowed(item, item_update.intent)
+    check_resub_intent_has_grade(item, item_update)
     check_item_valid_after_update(item, item_update)
     perform_update(item, item_update)
     db.commit()
     db.refresh(item)
     return 303
+
+
+def item_update_removes_purchase_grade(
+    item: Item,
+    item_update: ItemUpdate,
+) -> bool:
+    if item.submissions:
+        return False
+    update_data = item_update.to_model_kwargs()
+    clears_grade = (
+        item.purchase_grade is not None
+        and 'purchase_grade' in update_data
+        and update_data['purchase_grade'] is None
+    )
+    sets_not_cracked_from_purchase_to_cracked = (
+        not item.cracked_from_purchase and update_data.get('cracked_from_purchase') is True
+    )
+    return clears_grade or sets_not_cracked_from_purchase_to_cracked
+
+
+def release_resub_intent_if_grade_removed(
+    item: Item,
+    item_update: ItemUpdate,
+    *,
+    confirm_resub_removal: bool,
+) -> ItemUpdate:
+    if (
+        item.intent != Intent.RESUB
+        or item_update.intent not in (None, Intent.RESUB)
+        or not item_update_removes_purchase_grade(item, item_update)
+    ):
+        return item_update
+    check_resub_grade_removal_confirmed(item, confirmed=confirm_resub_removal)
+    return ItemUpdate(**{**item_update.to_model_kwargs(), 'intent': Intent.TBD})
 
 
 def perform_update(
@@ -305,6 +351,8 @@ def get_total_number_of_grading_records(db: Session) -> int:
 def delete_grading_record_by_id(
     db: Session,
     record_id: int,
+    *,
+    confirm_resub_removal: bool = False,
 ) -> bool:
     record = get_grading_record(db, record_id)
     if record is None:
@@ -314,6 +362,9 @@ def delete_grading_record_by_id(
     if linked_item is None:
         raise ValueError(f'Item with id {record.item_id} not found')
 
+    if linked_item.intent == Intent.RESUB and record.is_newest_for_item:
+        check_resub_grade_removal_confirmed(linked_item, confirmed=confirm_resub_removal)
+        perform_update(linked_item, ItemUpdate(intent=Intent.TBD))
     new_status = get_item_status_change_after_record_delete(linked_item)
     if new_status is not None:
         perform_update(linked_item, ItemUpdate(status=new_status))
@@ -333,6 +384,8 @@ def edit_grading_record(
     db: Session,
     record_id: int,
     record_update: GradingRecordUpdate,
+    *,
+    confirm_resub_removal: bool = False,
 ) -> int:
     record = get_grading_record(db, record_id)
     if record is None:
@@ -344,6 +397,16 @@ def edit_grading_record(
     check_older_record_stays_cracked(record, record_update, linked_item)
 
     update_data = record_update.to_model_kwargs()
+    sets_not_cracked_to_cracked = not record.is_cracked and update_data.get('is_cracked') is True
+    if (
+        sets_not_cracked_to_cracked
+        and linked_item.intent == Intent.RESUB
+        and record.is_newest_for_item
+    ):
+        # This record was marked for a resub so prompt for confirmation
+        check_resub_grade_removal_confirmed(linked_item, confirmed=confirm_resub_removal)
+        perform_update(linked_item, ItemUpdate(intent=Intent.TBD))
+
     new_status = get_item_status_change_after_record_edit(record, update_data)
     new_intent = get_item_intent_change_after_record_edit(record, update_data, linked_item)
 

@@ -9,7 +9,11 @@
   <a href="/items_view" class="btn btn-blue btn-small margin-bottom-20 inline">Back To View Page</a>
 </div>
 
-<form method="post" action="/edit/{{ item.id }}">
+<form method="post"
+  action="/edit/{{ item.id }}"
+  data-item-intent="{{ item.intent.name }}"
+  data-has-submissions="{{ 'true' if item.submissions else 'false' }}"
+>
 
   <label>Name:</label>
   <input type="text" name="name" value="{{ item.name }}"><br><br>

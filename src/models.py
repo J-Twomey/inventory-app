@@ -498,6 +498,21 @@ class GradingRecord(Base):
     submission: Mapped[Submission] = relationship(back_populates='submission_items')
     original_item: Mapped[Item] = relationship(back_populates='submissions')
 
+    @property
+    def is_newest_for_item(self) -> bool:
+        """The newest record is the one that determines the item's grade (see Item.grade)"""
+        newest = max(self.original_item.submissions, key=lambda r: r.submission_number)
+        return newest is self
+
+    @property
+    def previous_record_for_item(self) -> 'GradingRecord | None':
+        older = [
+            r
+            for r in self.original_item.submissions
+            if r.submission_number < self.submission_number
+        ]
+        return max(older, key=lambda r: r.submission_number, default=None)
+
     @hybrid_property
     def submission_company(self) -> GradingCompany:
         return self.submission.submission_company

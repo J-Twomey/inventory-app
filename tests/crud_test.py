@@ -2590,3 +2590,375 @@ def test_edit_expense_cleared_required_field_leaves_cost_jpy(
             expense_update=schemas.ExpenseUpdate(cost_jpy=None),
         )
     assert expense.cost_jpy == 1800
+
+
+def test_create_item_resub_without_grade_rejected(
+    db_session: Session,
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    item = item_create_factory.get(intent=item_enums.Intent.RESUB)
+    with pytest.raises(ValueError, match='can only have an intent of RESUB if it has a grade'):
+        crud.create_item(db_session, item)
+
+    assert db_session.query(models.Item).count() == 0
+
+
+def test_edit_item_changes_intent_to_resub(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.GRADE,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    update = schemas.ItemUpdate(intent=item_enums.Intent.RESUB)
+    result = crud.edit_item(db_session, item.id, update)
+
+    assert result == 303
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_edit_item_to_resub_without_grade_rejected(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.GRADE)
+    db_session.add(item)
+    db_session.flush()
+
+    update = schemas.ItemUpdate(intent=item_enums.Intent.RESUB)
+    with pytest.raises(ValueError, match='to RESUB because it does not have a grade'):
+        crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.GRADE
+
+
+@pytest.mark.parametrize(
+    'intent',
+    [
+        pytest.param(item_enums.Intent.RESUB, id='resub'),
+        pytest.param(item_enums.Intent.SELL, id='sell'),
+    ],
+)
+def test_create_submission_non_grade_intent_rejected(
+    db_session: Session,
+    item_factory: ItemFactory,
+    intent: item_enums.Intent,
+) -> None:
+    item = item_factory.get(idx=1, intent=intent, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    submission_summary = schemas.SubmissionCreate(
+        submission_number=1,
+        submission_company=item_enums.GradingCompany.PSA,
+    )
+    with pytest.raises(
+        ValueError,
+        match=f'required to be set to GRADE, but is currently set to {intent.name}',
+    ):
+        crud.create_submission(db_session, submission_summary, [item.id])
+
+    assert crud.get_max_sub_number(db_session) == 0
+    db_session.refresh(item)
+    assert item.status == item_enums.Status.STORAGE
+
+
+def test_edit_item_submitted_item_to_resub_rejected(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        status=item_enums.Status.SUBMITTED,
+        intent=item_enums.Intent.GRADE,
+        purchase_grade=9.0,
+    )
+    update = schemas.ItemUpdate(intent=item_enums.Intent.RESUB)
+    with pytest.raises(
+        ValueError,
+        match='Cannot update item with status of SUBMITTED to have intent of RESUB',
+    ):
+        crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.GRADE
+
+
+def test_edit_grading_record_set_cracked_on_resub_item_without_confirmation_rejected(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    record = item.submissions[0]
+    update = schemas.GradingRecordUpdate(is_cracked=True)
+    with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
+        crud.edit_grading_record(db_session, record.id, update)
+
+    db_session.refresh(record)
+    db_session.refresh(item)
+    assert record.is_cracked is False
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_edit_grading_record_set_cracked_on_resub_item_changes_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    update = schemas.GradingRecordUpdate(is_cracked=True)
+    crud.edit_grading_record(
+        db_session,
+        item.submissions[0].id,
+        update,
+        confirm_resub_removal=True,
+    )
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_edit_grading_record_set_cracked_on_resub_item_changes_is_cracked(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    record = item.submissions[0]
+    update = schemas.GradingRecordUpdate(is_cracked=True)
+    crud.edit_grading_record(db_session, record.id, update, confirm_resub_removal=True)
+
+    db_session.refresh(record)
+    assert record.is_cracked is True
+
+
+def test_edit_grading_record_already_cracked_on_resub_item_leaves_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+        is_cracked_flags=[True],
+    )
+    update = schemas.GradingRecordUpdate(is_cracked=True, cert=54321)
+    crud.edit_grading_record(db_session, item.submissions[0].id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_delete_grading_record_resub_item_without_confirmation_rejected(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    record_id = item.submissions[0].id
+    with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
+        crud.delete_grading_record_by_id(db_session, record_id)
+
+    assert crud.get_grading_record(db_session, record_id) is not None
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_delete_grading_record_resub_item_changes_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    crud.delete_grading_record_by_id(
+        db_session,
+        item.submissions[0].id,
+        confirm_resub_removal=True,
+    )
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_delete_grading_record_resub_item_with_confirmation_deletes_record(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    record_id = item.submissions[0].id
+    crud.delete_grading_record_by_id(db_session, record_id, confirm_resub_removal=True)
+
+    assert crud.get_grading_record(db_session, record_id) is None
+
+
+@pytest.mark.parametrize(
+    'update',
+    [
+        pytest.param(schemas.ItemUpdate(purchase_grade=None), id='clears_purchase_grade'),
+        pytest.param(
+            schemas.ItemUpdate(cracked_from_purchase=True),
+            id='sets_cracked_from_purchase',
+        ),
+    ],
+)
+def test_edit_item_remove_resub_purchase_grade_without_confirmation_rejected(
+    db_session: Session,
+    item_factory: ItemFactory,
+    update: schemas.ItemUpdate,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
+        crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+    assert item.purchase_grade == 9.0
+    assert item.cracked_from_purchase is False
+
+
+@pytest.mark.parametrize(
+    'update',
+    [
+        pytest.param(schemas.ItemUpdate(purchase_grade=None), id='clears_purchase_grade'),
+        pytest.param(
+            schemas.ItemUpdate(cracked_from_purchase=True),
+            id='sets_cracked_from_purchase',
+        ),
+    ],
+)
+def test_edit_item_remove_resub_purchase_grade_changes_intent(
+    db_session: Session,
+    item_factory: ItemFactory,
+    update: schemas.ItemUpdate,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    crud.edit_item(db_session, item.id, update, confirm_resub_removal=True)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_edit_item_clear_resub_purchase_grade_with_confirmation_changes_purchase_grade(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    update = schemas.ItemUpdate(purchase_grade=None)
+    crud.edit_item(db_session, item.id, update, confirm_resub_removal=True)
+
+    db_session.refresh(item)
+    assert item.purchase_grade is None
+
+
+def test_edit_item_clear_resub_purchase_grade_with_new_intent_needs_no_confirmation(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    update = schemas.ItemUpdate(purchase_grade=None, intent=item_enums.Intent.SELL)
+    crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.SELL
+
+
+def test_edit_item_clear_purchase_grade_on_resub_item_with_submissions_leaves_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        purchase_grade=8.0,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    update = schemas.ItemUpdate(purchase_grade=None)
+    crud.edit_item(db_session, item.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_edit_grading_record_set_cracked_on_older_record_of_resub_item_leaves_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 1000],
+        grades=[8.0, 9.0],
+        certs=[11111, 22222],
+    )
+    older_record = next(r for r in item.submissions if r.submission_number == 1)
+    update = schemas.GradingRecordUpdate(is_cracked=True)
+    crud.edit_grading_record(db_session, older_record.id, update)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
+
+
+def test_delete_older_grading_record_of_resub_item_leaves_intent(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., models.Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 1000],
+        grades=[8.0, 9.0],
+        certs=[11111, 22222],
+    )
+    older_record = next(r for r in item.submissions if r.submission_number == 1)
+    crud.delete_grading_record_by_id(db_session, older_record.id)
+
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.RESUB
