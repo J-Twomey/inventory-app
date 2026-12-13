@@ -9,7 +9,11 @@
   <a href="/grading_records_view" class="btn btn-blue btn-small margin-bottom-20 inline">Back To Grading Records View Page</a>
 </div>
 
-<form method="post" action="/grading_record_edit/{{ record.id }}">
+<form method="post"
+  id="edit-grading-record-form"
+  action="/grading_record_edit/{{ record.id }}"
+  data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}"
+>
   <label>Item ID:</label>
   <input type="number" name="item_id" value="{{ record.item_id }}"><br><br>
   <label>Submission Number:</label>
@@ -32,4 +36,6 @@
     {{ error_message }}
   </div>
 {% endif %}
+
+<script type="module" src="/static/js/pages/edit_grading_record.js"></script>
 {% endblock %}

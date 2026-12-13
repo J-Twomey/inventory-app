@@ -101,6 +101,43 @@ def check_new_item_not_submitted(item: ItemCreate) -> None:
         raise ValueError('A new item cannot be created with a status of SUBMITTED')
 
 
+def check_new_item_resub_has_grade(item: ItemCreate) -> None:
+    if item.intent == Intent.RESUB and (item.cracked_from_purchase or item.purchase_grade is None):
+        raise ValueError('A new item can only have an intent of RESUB if it has a grade')
+
+
+def check_resub_intent_has_grade(
+    item: Item,
+    item_update: ItemUpdate,
+) -> None:
+    if item_update.intent != Intent.RESUB or item.intent == Intent.RESUB:
+        return
+    if item.submissions:
+        has_grade = item.grade is not None
+    else:
+        # Mirrors the no-submissions fallback of Item.grade, but using the post-update values
+        update_data = item_update.to_model_kwargs()
+        cracked = update_data.get('cracked_from_purchase', item.cracked_from_purchase)
+        purchase_grade = update_data.get('purchase_grade', item.purchase_grade)
+        has_grade = not cracked and purchase_grade is not None
+    if not has_grade:
+        raise ValueError(
+            f'Cannot set intent of item {item.id} to RESUB because it does not have a grade',
+        )
+
+
+def check_resub_grade_removal_confirmed(
+    item: Item,
+    *,
+    confirmed: bool,
+) -> None:
+    if not confirmed:
+        raise ValueError(
+            f'Item {item.id} has an intent of RESUB, so removing its grade must be confirmed '
+            f'(its intent will then be changed to TBD)',
+        )
+
+
 class SupportsModelKwargs(Protocol):
     def to_model_kwargs(self) -> dict[str, Any]: ...
 

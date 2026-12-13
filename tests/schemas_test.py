@@ -541,3 +541,49 @@ def test_item_search_treats_empty_values_as_unset() -> None:
 def test_item_search_invalid_enum_name() -> None:
     with pytest.raises(ValidationError, match='Invalid Category: Bulbasaur'):
         schemas.ItemSearch.model_validate({'category': 'Bulbasaur'})
+
+
+@pytest.mark.parametrize(
+    'status',
+    [
+        pytest.param(item_enums.Status.STORAGE, id='storage'),
+        pytest.param(item_enums.Status.VAULT, id='vault'),
+        pytest.param(item_enums.Status.ORDER, id='order'),
+    ],
+)
+def test_appropriate_status_based_on_intent_resub_allowed_statuses(
+    item_create_factory: ItemCreateFactory,
+    status: item_enums.Status,
+) -> None:
+    item_create_factory.get(status=status, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+
+
+def test_appropriate_status_based_on_intent_resub_listed_rejected(
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match='Item can not have status of LISTED with intent of RESUB',
+    ):
+        item_create_factory.get(
+            status=item_enums.Status.LISTED,
+            intent=item_enums.Intent.RESUB,
+            purchase_grade=9.0,
+            list_price=10.0,
+            list_type=item_enums.ListingType.FIXED,
+            list_date=date(2025, 6, 1),
+        )
+
+
+def test_appropriate_status_based_on_intent_resub_submitted_rejected(
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match='Item can not have status of SUBMITTED with intent of RESUB',
+    ):
+        item_create_factory.get(
+            status=item_enums.Status.SUBMITTED,
+            intent=item_enums.Intent.RESUB,
+            purchase_grade=9.0,
+        )

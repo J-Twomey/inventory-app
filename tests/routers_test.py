@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -1473,3 +1474,175 @@ def test_submit_edit_expense_cleared_required_field_leaves_cost_jpy(
         follow_redirects=False,
     )
     assert expense.cost_jpy == 1800
+
+
+def test_delete_grading_record_resub_item_without_confirmation_returns_409(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    response = client.get(
+        f'/grading_record_delete/{item.submissions[0].id}',
+        follow_redirects=False,
+    )
+    assert response.status_code == 409
+
+
+def test_delete_grading_record_resub_item_with_confirmation_changes_intent(
+    client: TestClient,
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    response = client.get(
+        f'/grading_record_delete/{item.submissions[0].id}?confirm_resub_removal=true',
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_submit_edit_grading_record_set_cracked_on_resub_item_shows_error(
+    client: TestClient,
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    record = item.submissions[0]
+    response = client.post(
+        f'/grading_record_edit/{record.id}',
+        data={'is_cracked': 'on'},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert 'has an intent of RESUB, so removing its grade must be confirmed' in response.text
+    db_session.refresh(record)
+    assert record.is_cracked is False
+
+
+def test_submit_edit_grading_record_set_cracked_on_resub_item_with_confirmation_changes_intent(
+    client: TestClient,
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    response = client.post(
+        f'/grading_record_edit/{item.submissions[0].id}?confirm_resub_removal=true',
+        data={'is_cracked': 'on'},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_submit_edit_item_clear_resub_purchase_grade_shows_error(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        data={'purchase_grade': ''},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert 'has an intent of RESUB, so removing its grade must be confirmed' in response.text
+    db_session.refresh(item)
+    assert item.purchase_grade == 9.0
+
+
+def test_submit_edit_item_clear_resub_purchase_grade_with_confirmation_changes_intent(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}?confirm_resub_removal=true',
+        data={'purchase_grade': ''},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    db_session.refresh(item)
+    assert item.intent == item_enums.Intent.TBD
+
+
+def test_view_grading_records_resub_delete_prompt_names_previous_grade(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 1000],
+        grades=[8.5, 9.0],
+        certs=[11111, 22222],
+    )
+    response = client.get('/grading_records_view')
+    assert (
+        'Deleting this grading record will change its grade to PSA 8.5 from its previous '
+        'grading record (submission #1), and its intent will be changed to TBD.'
+    ) in response.text
+
+
+@pytest.mark.parametrize(
+    ('grading_record_ids', 'submission_numbers', 'grades', 'is_cracked_flags'),
+    [
+        pytest.param([1], [1], [9.0], [False], id='no_previous_record'),
+        pytest.param([1, 2], [1, 2], [8.0, 9.0], [True, False], id='previous_record_cracked'),
+    ],
+)
+def test_view_grading_records_resub_delete_prompt_says_grade_removed(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+    grading_record_ids: list[int],
+    submission_numbers: list[int],
+    grades: list[float],
+    is_cracked_flags: list[bool],
+) -> None:
+    item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_record_ids=grading_record_ids,
+        submission_ids=grading_record_ids,
+        submission_numbers=submission_numbers,
+        grading_fees=[1000] * len(grades),
+        grades=grades,
+        certs=[11111 + i for i in range(len(grades))],
+        is_cracked_flags=is_cracked_flags,
+    )
+    response = client.get('/grading_records_view')
+    assert (
+        'Deleting this grading record will remove its grade, and its intent will be changed '
+        'to TBD.'
+    ) in response.text

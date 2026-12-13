@@ -381,3 +381,140 @@ def test_check_valid_submission_field_update_invalid_date_order(
             'return_date',
             date(2025, 5, 1),
         )
+
+
+@pytest.mark.parametrize(
+    ('intent', 'purchase_grade'),
+    [
+        pytest.param(item_enums.Intent.RESUB, 9.0, id='resub_with_grade'),
+        pytest.param(item_enums.Intent.SELL, None, id='not_resub_without_grade'),
+    ],
+)
+def test_check_new_item_resub_has_grade_ok(
+    item_create_factory: ItemCreateFactory,
+    intent: item_enums.Intent,
+    purchase_grade: float | None,
+) -> None:
+    item = item_create_factory.get(intent=intent, purchase_grade=purchase_grade)
+    validators.check_new_item_resub_has_grade(item)
+
+
+@pytest.mark.parametrize(
+    ('purchase_grade', 'cracked_from_purchase'),
+    [
+        pytest.param(None, False, id='no_grade'),
+        pytest.param(9.0, True, id='cracked_from_purchase'),
+    ],
+)
+def test_check_new_item_resub_has_grade_ng(
+    item_create_factory: ItemCreateFactory,
+    purchase_grade: float | None,
+    cracked_from_purchase: bool,
+) -> None:
+    item = item_create_factory.get(
+        intent=item_enums.Intent.RESUB,
+        purchase_grade=purchase_grade,
+        cracked_from_purchase=cracked_from_purchase,
+    )
+    with pytest.raises(ValueError, match='can only have an intent of RESUB if it has a grade'):
+        validators.check_new_item_resub_has_grade(item)
+
+
+@pytest.mark.parametrize(
+    ('purchase_grade', 'update'),
+    [
+        pytest.param(9.0, ItemUpdate(intent=item_enums.Intent.RESUB), id='has_purchase_grade'),
+        pytest.param(
+            None,
+            ItemUpdate(intent=item_enums.Intent.RESUB, purchase_grade=9.0),
+            id='update_sets_purchase_grade',
+        ),
+        pytest.param(None, ItemUpdate(intent=item_enums.Intent.SELL), id='not_resub'),
+    ],
+)
+def test_check_resub_intent_has_grade_no_submissions_ok(
+    item_factory: ItemFactory,
+    purchase_grade: float | None,
+    update: ItemUpdate,
+) -> None:
+    item = item_factory.get(purchase_grade=purchase_grade)
+    validators.check_resub_intent_has_grade(item, update)
+
+
+@pytest.mark.parametrize(
+    ('purchase_grade', 'update'),
+    [
+        pytest.param(None, ItemUpdate(intent=item_enums.Intent.RESUB), id='no_purchase_grade'),
+        pytest.param(
+            9.0,
+            ItemUpdate(intent=item_enums.Intent.RESUB, cracked_from_purchase=True),
+            id='update_sets_cracked_from_purchase',
+        ),
+    ],
+)
+def test_check_resub_intent_has_grade_no_submissions_ng(
+    item_factory: ItemFactory,
+    purchase_grade: float | None,
+    update: ItemUpdate,
+) -> None:
+    item = item_factory.get(purchase_grade=purchase_grade)
+    with pytest.raises(ValueError, match='to RESUB because it does not have a grade'):
+        validators.check_resub_intent_has_grade(item, update)
+
+
+def test_check_resub_intent_has_grade_graded_record_ok(
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.GRADE,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+    )
+    validators.check_resub_intent_has_grade(item, ItemUpdate(intent=item_enums.Intent.RESUB))
+
+
+@pytest.mark.parametrize(
+    ('grade', 'is_cracked'),
+    [
+        pytest.param(None, False, id='open_record'),
+        pytest.param(9.0, True, id='cracked_record'),
+    ],
+)
+def test_check_resub_intent_has_grade_latest_record_ng(
+    item_with_submissions_factory: Callable[..., Item],
+    grade: float | None,
+    is_cracked: bool,
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.GRADE,
+        purchase_grade=9.5,
+        grades=[grade],
+        is_cracked_flags=[is_cracked],
+    )
+    with pytest.raises(ValueError, match='to RESUB because it does not have a grade'):
+        validators.check_resub_intent_has_grade(item, ItemUpdate(intent=item_enums.Intent.RESUB))
+
+
+def test_check_resub_intent_has_grade_already_resub_ok(
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[9.0],
+        certs=[12345],
+        is_cracked_flags=[True],
+    )
+    validators.check_resub_intent_has_grade(item, ItemUpdate(intent=item_enums.Intent.RESUB))
+
+
+def test_check_resub_grade_removal_confirmed_ok(item_factory: ItemFactory) -> None:
+    item = item_factory.get(intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    validators.check_resub_grade_removal_confirmed(item, confirmed=True)
+
+
+def test_check_resub_grade_removal_confirmed_ng(item_factory: ItemFactory) -> None:
+    item = item_factory.get(intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
+        validators.check_resub_grade_removal_confirmed(item, confirmed=False)

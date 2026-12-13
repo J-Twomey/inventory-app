@@ -82,7 +82,8 @@ class Intent(Enum):
     SELL = 1
     GRADE = 2
     CRACK = 3
-    TBD = 4
+    RESUB = 4
+    TBD = 5
 
     @property
     def allowed_statuses(self) -> list[Status]:
@@ -92,6 +93,7 @@ class Intent(Enum):
             Intent.SELL: [*all_ok, Status.CLOSED, Status.LISTED],
             Intent.GRADE: [*all_ok, Status.SUBMITTED],
             Intent.CRACK: all_ok,
+            Intent.RESUB: all_ok,
             Intent.TBD: all_ok,
         }
         return mapping[self]
