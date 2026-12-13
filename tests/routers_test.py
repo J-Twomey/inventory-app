@@ -1640,26 +1640,6 @@ def test_submit_edit_item_clear_resub_purchase_grade_with_confirmation_changes_i
     assert item.intent == item_enums.Intent.TBD
 
 
-def test_view_grading_records_resub_delete_prompt_names_previous_grade(
-    client: TestClient,
-    item_with_submissions_factory: Callable[..., Item],
-) -> None:
-    item_with_submissions_factory(
-        intent=item_enums.Intent.RESUB,
-        grading_record_ids=[1, 2],
-        submission_ids=[1, 2],
-        submission_numbers=[1, 2],
-        grading_fees=[1000, 1000],
-        grades=[8.5, 9.0],
-        certs=[11111, 22222],
-    )
-    response = client.get('/grading_records_view')
-    assert (
-        'Deleting this grading record will change its grade to PSA 8.5 from its previous '
-        'grading record (submission #1), and its intent will be changed to TBD.'
-    ) in response.text
-
-
 @pytest.mark.parametrize(
     ('grading_record_ids', 'submission_numbers', 'grades', 'is_cracked_flags'),
     [

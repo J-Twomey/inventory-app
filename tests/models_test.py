@@ -686,23 +686,3 @@ def test_grading_record_is_newest_for_item(
         record.submission_number: record.is_newest_for_item for record in item.submissions
     }
     assert newest_flags == {1: False, 2: True}
-
-
-def test_grading_record_previous_record_for_item(
-    item_with_submissions_factory: Callable[..., Item],
-) -> None:
-    item = item_with_submissions_factory(
-        grading_record_ids=[1, 2, 3],
-        submission_ids=[1, 2, 3],
-        submission_numbers=[1, 3, 2],
-        grading_fees=[1000, 1000, 1000],
-        grades=[8.0, 9.0, 7.0],
-        certs=[11111, 22222, 33333],
-    )
-    previous_numbers = {
-        record.submission_number: getattr(
-            record.previous_record_for_item, 'submission_number', None
-        )
-        for record in item.submissions
-    }
-    assert previous_numbers == {1: None, 2: 1, 3: 2}

@@ -89,15 +89,8 @@
           </td>
           <td>
             {% if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item %}
-              {% set previous = record.previous_record_for_item %}
-              {% if previous is not none and previous.grade is not none and not previous.is_cracked %}
-                {% set grade_outcome = 'change its grade to ' ~ (previous.submission_company | grading_company_enum_format) ~ ' ' ~ ('%g' | format(previous.grade)) ~ ' from its previous grading record (submission #' ~ previous.submission_number ~ ')' %}
-              {% else %}
-                {% set grade_outcome = 'remove its grade' %}
-              {% endif %}
               <a href="/grading_record_delete/{{ record.id }}?confirm_resub_removal=true"
-                      data-confirm-message="This item has an intent of RESUB. Deleting this grading record will {{ grade_outcome }}, and its intent will be changed to TBD.&#10;&#10;Continue?"
-                      onclick="return confirm(this.dataset.confirmMessage)"
+                      onclick="return confirm('This item has an intent of RESUB. Deleting this grading record will remove its grade, and its intent will be changed to TBD.\n\nContinue?')"
                       style="color: red; margin-right: 10px;">
             {% else %}
               <a href="/grading_record_delete/{{ record.id }}"
