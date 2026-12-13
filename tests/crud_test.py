@@ -12,6 +12,8 @@ from src import (
 )
 
 from .conftest import (
+    ExpenseCreateFactory,
+    ExpenseFactory,
     GradingRecordFactory,
     ItemCreateFactory,
     ItemFactory,
@@ -20,6 +22,7 @@ from .conftest import (
     RemunerationCreateFactory,
     RemunerationFactory,
     SubmissionFactory,
+    column_values,
 )
 
 
@@ -1425,22 +1428,39 @@ def test_delete_grading_record_leaves_status(
     assert item.status == status
 
 
-def test_create_refund_without_item(
+def test_create_refund_adds_one_row(
     db_session: Session,
     refund_create_factory: RefundCreateFactory,
 ) -> None:
-    refund = refund_create_factory.get()
-    db_refund = crud.create_refund(db_session, refund)
+    crud.create_refund(db_session, refund_create_factory.get())
+    assert db_session.query(models.Refund).count() == 1
 
-    refund_from_db = db_session.query(models.Refund).first()
+
+def test_create_refund_assigns_id(
+    db_session: Session,
+    refund_create_factory: RefundCreateFactory,
+) -> None:
+    db_refund = crud.create_refund(db_session, refund_create_factory.get())
     assert db_refund.id is not None
-    assert db_refund == refund_from_db
-    assert db_refund.item_id is None
-    assert db_refund.refund_amount_usd == 100.0
-    assert db_refund.refund_amount_jpy == 15000
 
 
-def test_create_refund_linked_to_item(
+def test_create_refund_stores_given_values(
+    db_session: Session,
+    refund_create_factory: RefundCreateFactory,
+) -> None:
+    refund = refund_create_factory.get(
+        refund_amount_usd=120.0,
+        refund_date=date(2026, 4, 2),
+        refund_reason=item_enums.RefundReason.DAMAGE,
+        usd_to_jpy_rate=155.0,
+    )
+    db_refund = crud.create_refund(db_session, refund)
+    db_session.expire_all()
+
+    assert column_values(db_refund) == refund.to_model_kwargs()
+
+
+def test_create_refund_linked_to_item_loads_item(
     db_session: Session,
     item_factory: ItemFactory,
     refund_create_factory: RefundCreateFactory,
@@ -1450,20 +1470,29 @@ def test_create_refund_linked_to_item(
     db_session.flush()
 
     db_refund = crud.create_refund(db_session, refund_create_factory.get(item_id=item.id))
-    assert db_refund.item_id == item.id
-    assert db_refund.item == item
+    assert db_refund.item is item
+
+
+def test_create_refund_calculates_refund_amount_jpy(
+    db_session: Session,
+    refund_create_factory: RefundCreateFactory,
+) -> None:
+    refund = refund_create_factory.get(refund_amount_usd=100.0, usd_to_jpy_rate=150.0)
+    db_refund = crud.create_refund(db_session, refund)
+    assert db_refund.refund_amount_jpy == 15000
 
 
 def test_get_refund_returns_correct_refund(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
-    refunds = [refund_factory.get(idx=i, refund_amount_usd=float(i)) for i in (1, 2)]
+    refunds = [refund_factory.get(idx=i) for i in (1, 2)]
     db_session.add_all(refunds)
     db_session.flush()
 
     result = crud.get_refund(db_session, refunds[-1].id)
-    assert result == refunds[-1]
+    assert result is not None
+    assert result.id == refunds[-1].id
 
 
 def test_get_refund_no_refund(
@@ -1477,12 +1506,14 @@ def test_get_refund_no_refund(
     assert crud.get_refund(db_session, refund.id + 1) is None
 
 
-def test_get_newest_refunds_orders_by_date_descending(
+def test_get_newest_refunds_returns_in_ascending_date_order(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
     refund_dates = [date(2026, 1, 1), date(2026, 3, 1), date(2026, 2, 1)]
-    refunds = [refund_factory.get(idx=i, refund_date=d) for i, d in enumerate(refund_dates)]
+    refunds = [
+        refund_factory.get(idx=i, refund_date=d) for i, d in enumerate(refund_dates, start=1)
+    ]
     db_session.add_all(refunds)
     db_session.flush()
 
@@ -1490,17 +1521,46 @@ def test_get_newest_refunds_orders_by_date_descending(
     assert [r.refund_date for r in result] == sorted(refund_dates)
 
 
-def test_get_newest_refunds_skip_and_limit(
+def test_get_newest_refunds_orders_same_date_by_id(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refunds = [refund_factory.get(idx=i) for i in (2, 3, 1)]
+    db_session.add_all(refunds)
+    db_session.flush()
+
+    result = crud.get_newest_refunds(db_session)
+    assert [r.id for r in result] == [1, 2, 3]
+
+
+def test_get_newest_refunds_skip(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
     refund_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
-    refunds = [refund_factory.get(idx=i, refund_date=d) for i, d in enumerate(refund_dates)]
+    refunds = [
+        refund_factory.get(idx=i, refund_date=d) for i, d in enumerate(refund_dates, start=1)
+    ]
     db_session.add_all(refunds)
     db_session.flush()
 
-    result = crud.get_newest_refunds(db_session, skip=1, limit=1)
-    assert [r.refund_date for r in result] == [date(2026, 2, 1)]
+    result = crud.get_newest_refunds(db_session, skip=1)
+    assert [r.refund_date for r in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+
+
+def test_get_newest_refunds_limit(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    refunds = [
+        refund_factory.get(idx=i, refund_date=d) for i, d in enumerate(refund_dates, start=1)
+    ]
+    db_session.add_all(refunds)
+    db_session.flush()
+
+    result = crud.get_newest_refunds(db_session, limit=1)
+    assert [r.refund_date for r in result] == [date(2026, 3, 1)]
 
 
 def test_get_total_number_of_refunds(
@@ -1514,21 +1574,42 @@ def test_get_total_number_of_refunds(
     assert crud.get_total_number_of_refunds(db_session) == len(refunds)
 
 
-def test_delete_refund_by_id_success(
+def test_delete_refund_by_id_returns_true(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1)
+    db_session.add(refund)
+    db_session.flush()
+
+    assert crud.delete_refund_by_id(db_session, refund.id) is True
+
+
+def test_delete_refund_by_id_removes_refund(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1)
+    db_session.add(refund)
+    db_session.flush()
+
+    crud.delete_refund_by_id(db_session, refund.id)
+    assert crud.get_refund(db_session, refund.id) is None
+
+
+def test_delete_refund_by_id_leaves_other_refund(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
     refunds = [refund_factory.get(idx=i) for i in (1, 2)]
-    ids = [r.id for r in refunds]
     db_session.add_all(refunds)
     db_session.flush()
 
-    assert crud.delete_refund_by_id(db_session, ids[-1]) is True
-    assert crud.get_refund(db_session, ids[-1]) is None
-    assert crud.get_refund(db_session, ids[0]) is not None
+    crud.delete_refund_by_id(db_session, refunds[-1].id)
+    assert crud.get_refund(db_session, refunds[0].id) is not None
 
 
-def test_delete_refund_by_id_no_refund_failure(
+def test_delete_refund_by_id_no_refund_returns_false(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
@@ -1537,6 +1618,17 @@ def test_delete_refund_by_id_no_refund_failure(
     db_session.flush()
 
     assert crud.delete_refund_by_id(db_session, refund.id + 1) is False
+
+
+def test_delete_refund_by_id_no_refund_leaves_existing_refund(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1)
+    db_session.add(refund)
+    db_session.flush()
+
+    crud.delete_refund_by_id(db_session, refund.id + 1)
     assert crud.get_refund(db_session, refund.id) is not None
 
 
@@ -1552,7 +1644,7 @@ def test_delete_refund_leaves_linked_item(
     db_session.add(refund)
     db_session.flush()
 
-    assert crud.delete_refund_by_id(db_session, refund.id) is True
+    crud.delete_refund_by_id(db_session, refund.id)
     assert crud.get_item(db_session, item.id) is not None
 
 
@@ -1564,28 +1656,15 @@ def test_edit_refund_no_refund_found(
     db_session.add(refund)
     db_session.flush()
 
-    result = crud.edit_refund(db_session, refund_id=100, refund_update=schemas.RefundUpdate())
+    result = crud.edit_refund(
+        db_session,
+        refund_id=100,
+        refund_update=schemas.RefundUpdate(),
+    )
     assert result == 404
 
 
-def test_edit_refund_no_changes(
-    db_session: Session,
-    refund_factory: RefundFactory,
-) -> None:
-    refund = refund_factory.get(idx=1)
-    db_session.add(refund)
-    db_session.flush()
-
-    result = crud.edit_refund(
-        db_session,
-        refund_id=refund.id,
-        refund_update=schemas.RefundUpdate(),
-    )
-    assert result == 303
-    assert crud.get_refund(db_session, refund.id) == refund
-
-
-def test_edit_refund_single_field(
+def test_edit_refund_returns_303(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
@@ -1600,13 +1679,27 @@ def test_edit_refund_single_field(
     )
     assert result == 303
 
-    changed_refund = crud.get_refund(db_session, refund.id)
-    assert changed_refund is not None
-    assert changed_refund.refund_amount_usd == 250.0
-    assert changed_refund.refund_date == date(2026, 3, 1)
+
+def test_edit_refund_no_changes_leaves_all_fields(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1)
+    db_session.add(refund)
+    db_session.flush()
+    original_fields = column_values(refund)
+
+    crud.edit_refund(
+        db_session,
+        refund_id=refund.id,
+        refund_update=schemas.RefundUpdate(),
+    )
+    db_session.expire_all()
+
+    assert column_values(refund) == original_fields
 
 
-def test_edit_refund_enum_field(
+def test_edit_refund_changes_refund_amount_usd(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
@@ -1614,45 +1707,88 @@ def test_edit_refund_enum_field(
     db_session.add(refund)
     db_session.flush()
 
-    result = crud.edit_refund(
+    crud.edit_refund(
+        db_session,
+        refund_id=refund.id,
+        refund_update=schemas.RefundUpdate(refund_amount_usd=250.0),
+    )
+    assert refund.refund_amount_usd == 250.0
+
+
+def test_edit_refund_leaves_refund_date(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1, refund_date=date(2026, 5, 5))
+    db_session.add(refund)
+    db_session.flush()
+
+    crud.edit_refund(
+        db_session,
+        refund_id=refund.id,
+        refund_update=schemas.RefundUpdate(refund_amount_usd=250.0),
+    )
+    assert refund.refund_date == date(2026, 5, 5)
+
+
+def test_edit_refund_changes_refund_reason(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1)
+    db_session.add(refund)
+    db_session.flush()
+
+    crud.edit_refund(
         db_session,
         refund_id=refund.id,
         refund_update=schemas.RefundUpdate(refund_reason=item_enums.RefundReason.DAMAGE),
     )
-    assert result == 303
-
-    changed_refund = crud.get_refund(db_session, refund.id)
-    assert changed_refund is not None
-    assert changed_refund.refund_reason == item_enums.RefundReason.DAMAGE
+    assert refund.refund_reason == item_enums.RefundReason.DAMAGE
 
 
 def test_edit_refund_multiple_changes(
     db_session: Session,
+    item_factory: ItemFactory,
     refund_factory: RefundFactory,
 ) -> None:
+    item = item_factory.get(idx=1)
+    db_session.add(item)
+    db_session.flush()
     refund = refund_factory.get(idx=1)
     db_session.add(refund)
     db_session.flush()
+    refund_update = schemas.RefundUpdate(
+        item_id=item.id,
+        refund_amount_usd=200.0,
+        refund_date=date(2026, 4, 2),
+        refund_reason=item_enums.RefundReason.LOSS,
+        usd_to_jpy_rate=160.0,
+    )
 
-    result = crud.edit_refund(
+    crud.edit_refund(db_session, refund_id=refund.id, refund_update=refund_update)
+    db_session.expire_all()
+
+    assert column_values(refund) == refund_update.to_model_kwargs()
+
+
+def test_edit_refund_changes_refund_amount_jpy(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1, refund_amount_usd=100.0, usd_to_jpy_rate=150.0)
+    db_session.add(refund)
+    db_session.flush()
+
+    crud.edit_refund(
         db_session,
         refund_id=refund.id,
-        refund_update=schemas.RefundUpdate(
-            refund_amount_usd=200.0,
-            refund_date=date(2026, 4, 2),
-            usd_to_jpy_rate=160.0,
-        ),
+        refund_update=schemas.RefundUpdate(refund_amount_usd=200.0, usd_to_jpy_rate=160.0),
     )
-    assert result == 303
-
-    changed_refund = crud.get_refund(db_session, refund.id)
-    assert changed_refund is not None
-    assert changed_refund.refund_amount_usd == 200.0
-    assert changed_refund.refund_date == date(2026, 4, 2)
-    assert changed_refund.refund_amount_jpy == 32000
+    assert refund.refund_amount_jpy == 32000
 
 
-def test_edit_refund_clears_nullable_item_id(
+def test_edit_refund_changes_item_id_to_none(
     db_session: Session,
     item_factory: ItemFactory,
     refund_factory: RefundFactory,
@@ -1664,19 +1800,15 @@ def test_edit_refund_clears_nullable_item_id(
     db_session.add(refund)
     db_session.flush()
 
-    result = crud.edit_refund(
+    crud.edit_refund(
         db_session,
         refund_id=refund.id,
         refund_update=schemas.RefundUpdate(item_id=None),
     )
-    assert result == 303
-
-    changed_refund = crud.get_refund(db_session, refund.id)
-    assert changed_refund is not None
-    assert changed_refund.item_id is None
+    assert refund.item_id is None
 
 
-def test_edit_refund_rejects_cleared_required_field(
+def test_edit_refund_cleared_required_field_raises(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
@@ -1692,21 +1824,55 @@ def test_edit_refund_rejects_cleared_required_field(
         )
 
 
-def test_create_remuneration_without_item(
+def test_edit_refund_cleared_required_field_leaves_refund_amount_usd(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(idx=1, refund_amount_usd=175.0)
+    db_session.add(refund)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_refund(
+            db_session,
+            refund_id=refund.id,
+            refund_update=schemas.RefundUpdate(refund_amount_usd=None),
+        )
+    assert refund.refund_amount_usd == 175.0
+
+
+def test_create_remuneration_adds_one_row(
     db_session: Session,
     remuneration_create_factory: RemunerationCreateFactory,
 ) -> None:
-    remuneration = remuneration_create_factory.get()
-    db_remuneration = crud.create_remuneration(db_session, remuneration)
+    crud.create_remuneration(db_session, remuneration_create_factory.get())
+    assert db_session.query(models.Remuneration).count() == 1
 
-    remuneration_from_db = db_session.query(models.Remuneration).first()
+
+def test_create_remuneration_assigns_id(
+    db_session: Session,
+    remuneration_create_factory: RemunerationCreateFactory,
+) -> None:
+    db_remuneration = crud.create_remuneration(db_session, remuneration_create_factory.get())
     assert db_remuneration.id is not None
-    assert db_remuneration == remuneration_from_db
-    assert db_remuneration.item_id is None
-    assert db_remuneration.remuneration_amount_jpy == 15000
 
 
-def test_create_remuneration_linked_to_item(
+def test_create_remuneration_stores_given_values(
+    db_session: Session,
+    remuneration_create_factory: RemunerationCreateFactory,
+) -> None:
+    remuneration = remuneration_create_factory.get(
+        remuneration_amount_jpy=32000,
+        remuneration_date=date(2026, 4, 2),
+        remuneration_source=item_enums.RemunerationSource.EBAY,
+    )
+    db_remuneration = crud.create_remuneration(db_session, remuneration)
+    db_session.expire_all()
+
+    assert column_values(db_remuneration) == remuneration.to_model_kwargs()
+
+
+def test_create_remuneration_linked_to_item_loads_item(
     db_session: Session,
     item_factory: ItemFactory,
     remuneration_create_factory: RemunerationCreateFactory,
@@ -1716,25 +1882,22 @@ def test_create_remuneration_linked_to_item(
     db_session.flush()
 
     db_remuneration = crud.create_remuneration(
-        db_session,
-        remuneration_create_factory.get(item_id=item.id),
+        db_session, remuneration_create_factory.get(item_id=item.id)
     )
-    assert db_remuneration.item_id == item.id
-    assert db_remuneration.item == item
+    assert db_remuneration.item is item
 
 
 def test_get_remuneration_returns_correct_remuneration(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
-    remunerations = [
-        remuneration_factory.get(idx=i, remuneration_amount_jpy=i * 1000) for i in (1, 2)
-    ]
+    remunerations = [remuneration_factory.get(idx=i) for i in (1, 2)]
     db_session.add_all(remunerations)
     db_session.flush()
 
     result = crud.get_remuneration(db_session, remunerations[-1].id)
-    assert result == remunerations[-1]
+    assert result is not None
+    assert result.id == remunerations[-1].id
 
 
 def test_get_remuneration_no_remuneration(
@@ -1748,14 +1911,14 @@ def test_get_remuneration_no_remuneration(
     assert crud.get_remuneration(db_session, remuneration.id + 1) is None
 
 
-def test_get_newest_remunerations_orders_by_date_descending(
+def test_get_newest_remunerations_returns_in_ascending_date_order(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
     remuneration_dates = [date(2026, 1, 1), date(2026, 3, 1), date(2026, 2, 1)]
     remunerations = [
         remuneration_factory.get(idx=i, remuneration_date=d)
-        for i, d in enumerate(remuneration_dates)
+        for i, d in enumerate(remuneration_dates, start=1)
     ]
     db_session.add_all(remunerations)
     db_session.flush()
@@ -1764,20 +1927,48 @@ def test_get_newest_remunerations_orders_by_date_descending(
     assert [r.remuneration_date for r in result] == sorted(remuneration_dates)
 
 
-def test_get_newest_remunerations_skip_and_limit(
+def test_get_newest_remunerations_orders_same_date_by_id(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remunerations = [remuneration_factory.get(idx=i) for i in (2, 3, 1)]
+    db_session.add_all(remunerations)
+    db_session.flush()
+
+    result = crud.get_newest_remunerations(db_session)
+    assert [r.id for r in result] == [1, 2, 3]
+
+
+def test_get_newest_remunerations_skip(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
     remuneration_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
     remunerations = [
         remuneration_factory.get(idx=i, remuneration_date=d)
-        for i, d in enumerate(remuneration_dates)
+        for i, d in enumerate(remuneration_dates, start=1)
     ]
     db_session.add_all(remunerations)
     db_session.flush()
 
-    result = crud.get_newest_remunerations(db_session, skip=1, limit=1)
-    assert [r.remuneration_date for r in result] == [date(2026, 2, 1)]
+    result = crud.get_newest_remunerations(db_session, skip=1)
+    assert [r.remuneration_date for r in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+
+
+def test_get_newest_remunerations_limit(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    remunerations = [
+        remuneration_factory.get(idx=i, remuneration_date=d)
+        for i, d in enumerate(remuneration_dates, start=1)
+    ]
+    db_session.add_all(remunerations)
+    db_session.flush()
+
+    result = crud.get_newest_remunerations(db_session, limit=1)
+    assert [r.remuneration_date for r in result] == [date(2026, 3, 1)]
 
 
 def test_get_total_number_of_remunerations(
@@ -1791,21 +1982,42 @@ def test_get_total_number_of_remunerations(
     assert crud.get_total_number_of_remunerations(db_session) == len(remunerations)
 
 
-def test_delete_remuneration_by_id_success(
+def test_delete_remuneration_by_id_returns_true(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    assert crud.delete_remuneration_by_id(db_session, remuneration.id) is True
+
+
+def test_delete_remuneration_by_id_removes_remuneration(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    crud.delete_remuneration_by_id(db_session, remuneration.id)
+    assert crud.get_remuneration(db_session, remuneration.id) is None
+
+
+def test_delete_remuneration_by_id_leaves_other_remuneration(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
     remunerations = [remuneration_factory.get(idx=i) for i in (1, 2)]
-    ids = [r.id for r in remunerations]
     db_session.add_all(remunerations)
     db_session.flush()
 
-    assert crud.delete_remuneration_by_id(db_session, ids[-1]) is True
-    assert crud.get_remuneration(db_session, ids[-1]) is None
-    assert crud.get_remuneration(db_session, ids[0]) is not None
+    crud.delete_remuneration_by_id(db_session, remunerations[-1].id)
+    assert crud.get_remuneration(db_session, remunerations[0].id) is not None
 
 
-def test_delete_remuneration_by_id_no_remuneration_failure(
+def test_delete_remuneration_by_id_no_remuneration_returns_false(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
@@ -1814,6 +2026,17 @@ def test_delete_remuneration_by_id_no_remuneration_failure(
     db_session.flush()
 
     assert crud.delete_remuneration_by_id(db_session, remuneration.id + 1) is False
+
+
+def test_delete_remuneration_by_id_no_remuneration_leaves_existing_remuneration(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    crud.delete_remuneration_by_id(db_session, remuneration.id + 1)
     assert crud.get_remuneration(db_session, remuneration.id) is not None
 
 
@@ -1829,7 +2052,7 @@ def test_delete_remuneration_leaves_linked_item(
     db_session.add(remuneration)
     db_session.flush()
 
-    assert crud.delete_remuneration_by_id(db_session, remuneration.id) is True
+    crud.delete_remuneration_by_id(db_session, remuneration.id)
     assert crud.get_item(db_session, item.id) is not None
 
 
@@ -1849,24 +2072,7 @@ def test_edit_remuneration_no_remuneration_found(
     assert result == 404
 
 
-def test_edit_remuneration_no_changes(
-    db_session: Session,
-    remuneration_factory: RemunerationFactory,
-) -> None:
-    remuneration = remuneration_factory.get(idx=1)
-    db_session.add(remuneration)
-    db_session.flush()
-
-    result = crud.edit_remuneration(
-        db_session,
-        remuneration_id=remuneration.id,
-        remuneration_update=schemas.RemunerationUpdate(),
-    )
-    assert result == 303
-    assert crud.get_remuneration(db_session, remuneration.id) == remuneration
-
-
-def test_edit_remuneration_single_field(
+def test_edit_remuneration_returns_303(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
@@ -1881,13 +2087,27 @@ def test_edit_remuneration_single_field(
     )
     assert result == 303
 
-    changed_remuneration = crud.get_remuneration(db_session, remuneration.id)
-    assert changed_remuneration is not None
-    assert changed_remuneration.remuneration_amount_jpy == 25000
-    assert changed_remuneration.remuneration_date == date(2026, 3, 1)
+
+def test_edit_remuneration_no_changes_leaves_all_fields(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1)
+    db_session.add(remuneration)
+    db_session.flush()
+    original_fields = column_values(remuneration)
+
+    crud.edit_remuneration(
+        db_session,
+        remuneration_id=remuneration.id,
+        remuneration_update=schemas.RemunerationUpdate(),
+    )
+    db_session.expire_all()
+
+    assert column_values(remuneration) == original_fields
 
 
-def test_edit_remuneration_enum_field(
+def test_edit_remuneration_changes_remuneration_amount_jpy(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
@@ -1895,47 +2115,75 @@ def test_edit_remuneration_enum_field(
     db_session.add(remuneration)
     db_session.flush()
 
-    result = crud.edit_remuneration(
+    crud.edit_remuneration(
+        db_session,
+        remuneration_id=remuneration.id,
+        remuneration_update=schemas.RemunerationUpdate(remuneration_amount_jpy=25000),
+    )
+    assert remuneration.remuneration_amount_jpy == 25000
+
+
+def test_edit_remuneration_leaves_remuneration_date(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1, remuneration_date=date(2026, 5, 5))
+    db_session.add(remuneration)
+    db_session.flush()
+
+    crud.edit_remuneration(
+        db_session,
+        remuneration_id=remuneration.id,
+        remuneration_update=schemas.RemunerationUpdate(remuneration_amount_jpy=25000),
+    )
+    assert remuneration.remuneration_date == date(2026, 5, 5)
+
+
+def test_edit_remuneration_changes_remuneration_source(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    crud.edit_remuneration(
         db_session,
         remuneration_id=remuneration.id,
         remuneration_update=schemas.RemunerationUpdate(
-            remuneration_source=item_enums.RemunerationSource.JAPAN_POST,
+            remuneration_source=item_enums.RemunerationSource.JAPAN_POST
         ),
     )
-    assert result == 303
-
-    changed_remuneration = crud.get_remuneration(db_session, remuneration.id)
-    assert changed_remuneration is not None
-    assert changed_remuneration.remuneration_source == item_enums.RemunerationSource.JAPAN_POST
+    assert remuneration.remuneration_source == item_enums.RemunerationSource.JAPAN_POST
 
 
 def test_edit_remuneration_multiple_changes(
     db_session: Session,
+    item_factory: ItemFactory,
     remuneration_factory: RemunerationFactory,
 ) -> None:
+    item = item_factory.get(idx=1)
+    db_session.add(item)
+    db_session.flush()
     remuneration = remuneration_factory.get(idx=1)
     db_session.add(remuneration)
     db_session.flush()
-
-    result = crud.edit_remuneration(
-        db_session,
-        remuneration_id=remuneration.id,
-        remuneration_update=schemas.RemunerationUpdate(
-            remuneration_amount_jpy=32000,
-            remuneration_date=date(2026, 4, 2),
-            remuneration_source=item_enums.RemunerationSource.EBAY,
-        ),
+    remuneration_update = schemas.RemunerationUpdate(
+        item_id=item.id,
+        remuneration_amount_jpy=32000,
+        remuneration_date=date(2026, 4, 2),
+        remuneration_source=item_enums.RemunerationSource.EBAY,
     )
-    assert result == 303
 
-    changed_remuneration = crud.get_remuneration(db_session, remuneration.id)
-    assert changed_remuneration is not None
-    assert changed_remuneration.remuneration_amount_jpy == 32000
-    assert changed_remuneration.remuneration_date == date(2026, 4, 2)
-    assert changed_remuneration.remuneration_source == item_enums.RemunerationSource.EBAY
+    crud.edit_remuneration(
+        db_session, remuneration_id=remuneration.id, remuneration_update=remuneration_update
+    )
+    db_session.expire_all()
+
+    assert column_values(remuneration) == remuneration_update.to_model_kwargs()
 
 
-def test_edit_remuneration_clears_nullable_item_id(
+def test_edit_remuneration_changes_item_id_to_none(
     db_session: Session,
     item_factory: ItemFactory,
     remuneration_factory: RemunerationFactory,
@@ -1947,19 +2195,15 @@ def test_edit_remuneration_clears_nullable_item_id(
     db_session.add(remuneration)
     db_session.flush()
 
-    result = crud.edit_remuneration(
+    crud.edit_remuneration(
         db_session,
         remuneration_id=remuneration.id,
         remuneration_update=schemas.RemunerationUpdate(item_id=None),
     )
-    assert result == 303
-
-    changed_remuneration = crud.get_remuneration(db_session, remuneration.id)
-    assert changed_remuneration is not None
-    assert changed_remuneration.item_id is None
+    assert remuneration.item_id is None
 
 
-def test_edit_remuneration_rejects_cleared_required_field(
+def test_edit_remuneration_cleared_required_field_raises(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
@@ -1973,3 +2217,376 @@ def test_edit_remuneration_rejects_cleared_required_field(
             remuneration_id=remuneration.id,
             remuneration_update=schemas.RemunerationUpdate(remuneration_amount_jpy=None),
         )
+
+
+def test_edit_remuneration_cleared_required_field_leaves_remuneration_amount_jpy(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(idx=1, remuneration_amount_jpy=18000)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_remuneration(
+            db_session,
+            remuneration_id=remuneration.id,
+            remuneration_update=schemas.RemunerationUpdate(remuneration_amount_jpy=None),
+        )
+    assert remuneration.remuneration_amount_jpy == 18000
+
+
+def test_create_expense_adds_one_row(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    crud.create_expense(db_session, expense_create_factory.get())
+    assert db_session.query(models.Expense).count() == 1
+
+
+def test_create_expense_assigns_id(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    db_expense = crud.create_expense(db_session, expense_create_factory.get())
+    assert db_expense.id is not None
+
+
+def test_create_expense_stores_given_values(
+    db_session: Session,
+    expense_create_factory: ExpenseCreateFactory,
+) -> None:
+    expense = expense_create_factory.get(
+        order_item='Toploaders',
+        order_type=item_enums.ExpenseVariant.PACKAGING,
+        volume=3,
+        cost_jpy=3200,
+        expense_date=date(2026, 4, 2),
+        expense_location=item_enums.ExpenseSource.AMAZON,
+    )
+    db_expense = crud.create_expense(db_session, expense)
+    db_session.expire_all()
+
+    assert column_values(db_expense) == expense.to_model_kwargs()
+
+
+def test_get_expense_returns_correct_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_expense(db_session, expenses[-1].id)
+    assert result is not None
+    assert result.id == expenses[-1].id
+
+
+def test_get_expense_no_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.get_expense(db_session, expense.id + 1) is None
+
+
+def test_get_newest_expenses_returns_in_ascending_date_order(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 3, 1), date(2026, 2, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session)
+    assert [e.expense_date for e in result] == sorted(expense_dates)
+
+
+def test_get_newest_expenses_orders_same_date_by_id(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (2, 3, 1)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session)
+    assert [e.id for e in result] == [1, 2, 3]
+
+
+def test_get_newest_expenses_skip(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session, skip=1)
+    assert [e.expense_date for e in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+
+
+def test_get_newest_expenses_limit(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense_dates = [date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)]
+    expenses = [
+        expense_factory.get(idx=i, expense_date=d) for i, d in enumerate(expense_dates, start=1)
+    ]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    result = crud.get_newest_expenses(db_session, limit=1)
+    assert [e.expense_date for e in result] == [date(2026, 3, 1)]
+
+
+def test_get_total_number_of_expenses(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    assert crud.get_total_number_of_expenses(db_session) == len(expenses)
+
+
+def test_delete_expense_by_id_returns_true(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.delete_expense_by_id(db_session, expense.id) is True
+
+
+def test_delete_expense_by_id_removes_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expense.id)
+    assert crud.get_expense(db_session, expense.id) is None
+
+
+def test_delete_expense_by_id_leaves_other_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expenses = [expense_factory.get(idx=i) for i in (1, 2)]
+    db_session.add_all(expenses)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expenses[-1].id)
+    assert crud.get_expense(db_session, expenses[0].id) is not None
+
+
+def test_delete_expense_by_id_no_expense_returns_false(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    assert crud.delete_expense_by_id(db_session, expense.id + 1) is False
+
+
+def test_delete_expense_by_id_no_expense_leaves_existing_expense(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.delete_expense_by_id(db_session, expense.id + 1)
+    assert crud.get_expense(db_session, expense.id) is not None
+
+
+def test_edit_expense_no_expense_found(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    result = crud.edit_expense(
+        db_session,
+        expense_id=100,
+        expense_update=schemas.ExpenseUpdate(),
+    )
+    assert result == 404
+
+
+def test_edit_expense_returns_303(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    result = crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert result == 303
+
+
+def test_edit_expense_no_changes_leaves_all_fields(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+    original_fields = column_values(expense)
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(),
+    )
+    db_session.expire_all()
+
+    assert column_values(expense) == original_fields
+
+
+def test_edit_expense_changes_cost_jpy(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert expense.cost_jpy == 2500
+
+
+def test_edit_expense_leaves_expense_date(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1, expense_date=date(2026, 5, 5))
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(cost_jpy=2500),
+    )
+    assert expense.expense_date == date(2026, 5, 5)
+
+
+def test_edit_expense_changes_order_type(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(order_type=item_enums.ExpenseVariant.PACKAGING),
+    )
+    assert expense.order_type == item_enums.ExpenseVariant.PACKAGING
+
+
+def test_edit_expense_changes_expense_location(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    crud.edit_expense(
+        db_session,
+        expense_id=expense.id,
+        expense_update=schemas.ExpenseUpdate(
+            expense_location=item_enums.ExpenseSource.AMAZON,
+        ),
+    )
+    assert expense.expense_location == item_enums.ExpenseSource.AMAZON
+
+
+def test_edit_expense_multiple_changes(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+    expense_update = schemas.ExpenseUpdate(
+        order_item='Toploaders',
+        order_type=item_enums.ExpenseVariant.PACKAGING,
+        volume=3,
+        cost_jpy=3200,
+        expense_date=date(2026, 4, 2),
+        expense_location=item_enums.ExpenseSource.AMAZON,
+    )
+
+    crud.edit_expense(db_session, expense_id=expense.id, expense_update=expense_update)
+    db_session.expire_all()
+
+    assert column_values(expense) == expense_update.to_model_kwargs()
+
+
+def test_edit_expense_cleared_required_field_raises(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1)
+    db_session.add(expense)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_expense(
+            db_session,
+            expense_id=expense.id,
+            expense_update=schemas.ExpenseUpdate(cost_jpy=None),
+        )
+
+
+def test_edit_expense_cleared_required_field_leaves_cost_jpy(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(idx=1, cost_jpy=1800)
+    db_session.add(expense)
+    db_session.flush()
+
+    with pytest.raises(ValueError, match='cannot be removed'):
+        crud.edit_expense(
+            db_session,
+            expense_id=expense.id,
+            expense_update=schemas.ExpenseUpdate(cost_jpy=None),
+        )
+    assert expense.cost_jpy == 1800

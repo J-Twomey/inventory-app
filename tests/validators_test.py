@@ -10,6 +10,8 @@ from src import (
 )
 from src.models import Item
 from src.schemas import (
+    ExpenseCreate,
+    ExpenseUpdate,
     GradingRecordUpdate,
     ItemCreate,
     ItemUpdate,
@@ -333,6 +335,7 @@ def test_check_no_duplicate_items_in_submission_has_duplicate() -> None:
         pytest.param(ItemUpdate(), ItemCreate, id='item'),
         pytest.param(RefundUpdate(), RefundCreate, id='refund'),
         pytest.param(RemunerationUpdate(), RemunerationCreate, id='remuneration'),
+        pytest.param(ExpenseUpdate(), ExpenseCreate, id='expense'),
     ],
 )
 def test_check_required_fields_not_removed_no_changes(
@@ -404,6 +407,16 @@ def test_check_required_fields_not_removed_clearing_nullable_field(
             RemunerationUpdate(remuneration_source=None),
             RemunerationCreate,
             id='remuneration_source',
+        ),
+        pytest.param(ExpenseUpdate(order_item=None), ExpenseCreate, id='expense_order_item'),
+        pytest.param(ExpenseUpdate(order_type=None), ExpenseCreate, id='expense_order_type'),
+        pytest.param(ExpenseUpdate(volume=None), ExpenseCreate, id='expense_volume'),
+        pytest.param(ExpenseUpdate(cost_jpy=None), ExpenseCreate, id='expense_cost_jpy'),
+        pytest.param(ExpenseUpdate(expense_date=None), ExpenseCreate, id='expense_date'),
+        pytest.param(
+            ExpenseUpdate(expense_location=None),
+            ExpenseCreate,
+            id='expense_location',
         ),
     ],
 )

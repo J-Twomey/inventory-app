@@ -10,13 +10,19 @@ from src import (
     schemas,
 )
 from src.models import (
+    Expense,
     Item,
     Refund,
+    Remuneration,
 )
 
 from .conftest import (
+    ExpenseFactory,
     ItemFactory,
+    RefundFactory,
+    RemunerationFactory,
     closed_item,
+    column_values,
     form_field_names,
 )
 
@@ -623,38 +629,43 @@ def test_submit_edit_item_to_submitted_shows_error(
     assert item.status == item_enums.Status.STORAGE
 
 
+ADD_REFUND_FORM_DATA = {
+    'item_id': '',
+    'refund_amount_usd': '12.50',
+    'refund_date': '2025-06-01',
+    'refund_reason': 'DAMAGE',
+    'usd_to_jpy_rate': '150',
+}
+
+
 def test_show_add_refund_form(client: TestClient) -> None:
     response = client.get('/add_refund')
     assert response.status_code == 200
     assert 'Add New Refund' in response.text
 
 
-def test_submit_add_refund_form(
+def test_submit_add_refund_form_redirects_to_root(client: TestClient) -> None:
+    response = client.post('/add_refund', data=ADD_REFUND_FORM_DATA, follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/')
+
+
+def test_submit_add_refund_form_stores_given_values(
     client: TestClient,
     db_session: Session,
 ) -> None:
-    response = client.post(
-        '/add_refund',
-        data={
-            'item_id': '',
-            'refund_amount_usd': '12.50',
-            'refund_date': '2025-06-01',
-            'refund_reason': 'DAMAGE',
-            'usd_to_jpy_rate': '150',
-        },
-        follow_redirects=False,
-    )
-    assert response.status_code == 303
-    assert response.headers['location'] == '/'
+    client.post('/add_refund', data=ADD_REFUND_FORM_DATA, follow_redirects=False)
 
     refund = db_session.query(Refund).one()
-    assert refund.item_id is None
-    assert refund.refund_amount_usd == 12.50
-    assert refund.refund_reason == item_enums.RefundReason.DAMAGE
-    assert refund.refund_amount_jpy == 1875
+    assert column_values(refund) == {
+        'item_id': None,
+        'refund_amount_usd': 12.50,
+        'refund_date': date(2025, 6, 1),
+        'refund_reason': item_enums.RefundReason.DAMAGE,
+        'usd_to_jpy_rate': 150.0,
+    }
 
 
-def test_submit_add_refund_form_linked_to_item(
+def test_submit_add_refund_form_linked_to_item_sets_item_id(
     client: TestClient,
     db_session: Session,
     item_factory: ItemFactory,
@@ -663,67 +674,846 @@ def test_submit_add_refund_form_linked_to_item(
     db_session.add(item)
     db_session.flush()
 
-    response = client.post(
+    client.post(
         '/add_refund',
-        data={
-            'item_id': str(item.id),
-            'refund_amount_usd': '20',
-            'refund_date': '2025-06-01',
-            'refund_reason': 'LOSS',
-            'usd_to_jpy_rate': '150',
-        },
+        data={**ADD_REFUND_FORM_DATA, 'item_id': str(item.id)},
         follow_redirects=False,
     )
-    assert response.status_code == 303
-
-    refund = db_session.query(Refund).one()
-    assert refund.item_id == item.id
-    assert refund.item is not None
-    assert refund.item.id == item.id
+    assert db_session.query(Refund).one().item_id == item.id
 
 
-def test_submit_add_refund_form_missing_required_field(client: TestClient) -> None:
+def test_submit_add_refund_form_missing_required_field_returns_422(client: TestClient) -> None:
     response = client.post(
         '/add_refund',
-        data={
-            'refund_amount_usd': '',
-            'refund_date': '2025-06-01',
-            'refund_reason': 'OTHER',
-            'usd_to_jpy_rate': '150',
-        },
+        data={**ADD_REFUND_FORM_DATA, 'refund_amount_usd': ''},
         follow_redirects=False,
     )
     assert response.status_code == 422
 
 
+def test_submit_add_refund_form_missing_required_field_adds_no_row(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post(
+        '/add_refund',
+        data={**ADD_REFUND_FORM_DATA, 'refund_amount_usd': ''},
+        follow_redirects=False,
+    )
+    assert db_session.query(Refund).count() == 0
+
+
 def test_view_refunds_no_refunds(client: TestClient) -> None:
     response = client.get('/refunds_view')
-    assert response.status_code == 200
     assert 'No refunds found.' in response.text
 
 
-def test_view_refunds_shows_refund(
+def test_view_refunds_shows_item_name(
     client: TestClient,
     db_session: Session,
     item_factory: ItemFactory,
+    refund_factory: RefundFactory,
 ) -> None:
     item = item_factory.get(name='REFUNDED_ITEM')
     db_session.add(item)
     db_session.flush()
-    db_session.add(
-        Refund(
-            item_id=item.id,
-            refund_amount_usd=12.50,
-            refund_date=date(2025, 6, 1),
-            refund_reason=item_enums.RefundReason.DAMAGE,
-            usd_to_jpy_rate=150.0,
-        ),
-    )
+    db_session.add(refund_factory.get(item_id=item.id))
     db_session.flush()
 
     response = client.get('/refunds_view')
-    assert response.status_code == 200
     assert 'REFUNDED_ITEM' in response.text
+
+
+def test_view_refunds_shows_formatted_refund_amount_usd(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    db_session.add(refund_factory.get(refund_amount_usd=12.5))
+    db_session.flush()
+
+    response = client.get('/refunds_view')
     assert '$12.50' in response.text
-    assert 'DAMAGE' in response.text
+
+
+def test_view_refunds_shows_formatted_refund_reason(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    db_session.add(refund_factory.get(refund_reason=item_enums.RefundReason.DAMAGE))
+    db_session.flush()
+
+    response = client.get('/refunds_view')
+    assert 'Damage' in response.text
+
+
+def test_view_refunds_with_refund_hides_empty_message(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    db_session.add(refund_factory.get())
+    db_session.flush()
+
+    response = client.get('/refunds_view')
     assert 'No refunds found.' not in response.text
+
+
+def test_add_refund_form_field_names_match_schema(client: TestClient) -> None:
+    response = client.get('/add_refund')
+    assert form_field_names(response.text) == set(schemas.RefundCreate.model_fields)
+
+
+def test_view_refunds_shows_formatted_refund_amount_jpy(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    db_session.add(refund_factory.get(refund_amount_usd=100.0, usd_to_jpy_rate=150.0))
+    db_session.flush()
+
+    response = client.get('/refunds_view')
+    assert '¥15,000' in response.text
+
+
+def test_delete_refund_redirects_to_refunds_view(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    response = client.get(f'/refund_delete/{refund.id}', follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/refunds_view')
+
+
+def test_delete_refund_removes_refund(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    client.get(f'/refund_delete/{refund.id}', follow_redirects=False)
+    assert db_session.query(Refund).count() == 0
+
+
+def test_delete_refund_not_found(client: TestClient) -> None:
+    response = client.get('/refund_delete/100', follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_open_edit_refund_form_shows_current_refund_date(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(refund_date=date(2026, 5, 5))
+    db_session.add(refund)
+    db_session.flush()
+
+    response = client.get(f'/refund_edit/{refund.id}')
+    assert 'value="2026-05-05"' in response.text
+
+
+def test_open_edit_refund_form_not_found(client: TestClient) -> None:
+    response = client.get('/refund_edit/100')
+    assert response.status_code == 404
+
+
+def test_edit_refund_form_field_names_match_schema(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    response = client.get(f'/refund_edit/{refund.id}')
+    assert form_field_names(response.text) == set(schemas.RefundUpdate.model_fields)
+
+
+def test_submit_edit_refund_redirects_to_refunds_view(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    response = client.post(
+        f'/refund_edit/{refund.id}',
+        data={'refund_amount_usd': '250'},
+        follow_redirects=False,
+    )
+    assert (response.status_code, response.headers['location']) == (303, '/refunds_view')
+
+
+def test_submit_edit_refund_changes_refund_amount_usd(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    client.post(
+        f'/refund_edit/{refund.id}',
+        data={'refund_amount_usd': '250'},
+        follow_redirects=False,
+    )
+    assert refund.refund_amount_usd == 250.0
+
+
+def test_submit_edit_refund_changes_refund_reason(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    client.post(
+        f'/refund_edit/{refund.id}',
+        data={'refund_reason': 'DAMAGE'},
+        follow_redirects=False,
+    )
+    assert refund.refund_reason == item_enums.RefundReason.DAMAGE
+
+
+def test_submit_edit_refund_changes_item_id_to_none(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    refund_factory: RefundFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+    refund = refund_factory.get(item_id=item.id)
+    db_session.add(refund)
+    db_session.flush()
+
+    client.post(
+        f'/refund_edit/{refund.id}',
+        data={'item_id': ''},
+        follow_redirects=False,
+    )
+    assert refund.item_id is None
+
+
+def test_submit_edit_refund_cleared_required_field_shows_error(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get()
+    db_session.add(refund)
+    db_session.flush()
+
+    response = client.post(
+        f'/refund_edit/{refund.id}',
+        data={'refund_amount_usd': ''},
+        follow_redirects=False,
+    )
+    assert 'cannot be removed' in response.text
+
+
+def test_submit_edit_refund_cleared_required_field_leaves_refund_amount_usd(
+    client: TestClient,
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    refund = refund_factory.get(refund_amount_usd=175.0)
+    db_session.add(refund)
+    db_session.flush()
+
+    client.post(
+        f'/refund_edit/{refund.id}',
+        data={'refund_amount_usd': ''},
+        follow_redirects=False,
+    )
+    assert refund.refund_amount_usd == 175.0
+
+
+ADD_REMUNERATION_FORM_DATA = {
+    'item_id': '',
+    'remuneration_amount_jpy': '15000',
+    'remuneration_date': '2025-06-01',
+    'remuneration_source': 'JAPAN_POST',
+}
+
+
+def test_show_add_remuneration_form(client: TestClient) -> None:
+    response = client.get('/add_remuneration')
+    assert response.status_code == 200
+    assert 'Add New Remuneration' in response.text
+
+
+def test_add_remuneration_form_field_names_match_schema(client: TestClient) -> None:
+    response = client.get('/add_remuneration')
+    assert form_field_names(response.text) == set(schemas.RemunerationCreate.model_fields)
+
+
+def test_submit_add_remuneration_form_redirects_to_root(client: TestClient) -> None:
+    response = client.post(
+        '/add_remuneration',
+        data=ADD_REMUNERATION_FORM_DATA,
+        follow_redirects=False,
+    )
+    assert (response.status_code, response.headers['location']) == (303, '/')
+
+
+def test_submit_add_remuneration_form_stores_given_values(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post('/add_remuneration', data=ADD_REMUNERATION_FORM_DATA, follow_redirects=False)
+
+    remuneration = db_session.query(Remuneration).one()
+    assert column_values(remuneration) == {
+        'item_id': None,
+        'remuneration_amount_jpy': 15000,
+        'remuneration_date': date(2025, 6, 1),
+        'remuneration_source': item_enums.RemunerationSource.JAPAN_POST,
+    }
+
+
+def test_submit_add_remuneration_form_linked_to_item_sets_item_id(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+
+    client.post(
+        '/add_remuneration',
+        data={**ADD_REMUNERATION_FORM_DATA, 'item_id': str(item.id)},
+        follow_redirects=False,
+    )
+    assert db_session.query(Remuneration).one().item_id == item.id
+
+
+def test_submit_add_remuneration_form_missing_required_field_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        '/add_remuneration',
+        data={**ADD_REMUNERATION_FORM_DATA, 'remuneration_amount_jpy': ''},
+        follow_redirects=False,
+    )
+    assert response.status_code == 422
+
+
+def test_submit_add_remuneration_form_missing_required_field_adds_no_row(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post(
+        '/add_remuneration',
+        data={**ADD_REMUNERATION_FORM_DATA, 'remuneration_amount_jpy': ''},
+        follow_redirects=False,
+    )
+    assert db_session.query(Remuneration).count() == 0
+
+
+def test_view_remunerations_no_remunerations(client: TestClient) -> None:
+    response = client.get('/remunerations_view')
+    assert 'No remunerations found.' in response.text
+
+
+def test_view_remunerations_shows_item_name(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    item = item_factory.get(name='REMUNERATED_ITEM')
+    db_session.add(item)
+    db_session.flush()
+    db_session.add(remuneration_factory.get(item_id=item.id))
+    db_session.flush()
+
+    response = client.get('/remunerations_view')
+    assert 'REMUNERATED_ITEM' in response.text
+
+
+def test_view_remunerations_shows_formatted_remuneration_amount_jpy(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    db_session.add(remuneration_factory.get(remuneration_amount_jpy=15000))
+    db_session.flush()
+
+    response = client.get('/remunerations_view')
+    assert '¥15,000' in response.text
+
+
+def test_view_remunerations_shows_formatted_remuneration_source(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    db_session.add(
+        remuneration_factory.get(remuneration_source=item_enums.RemunerationSource.JAPAN_POST),
+    )
+    db_session.flush()
+
+    response = client.get('/remunerations_view')
+    assert 'Japan Post' in response.text
+
+
+def test_view_remunerations_with_remuneration_hides_empty_message(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    db_session.add(remuneration_factory.get())
+    db_session.flush()
+
+    response = client.get('/remunerations_view')
+    assert 'No remunerations found.' not in response.text
+
+
+def test_delete_remuneration_redirects_to_remunerations_view(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    response = client.get(f'/remuneration_delete/{remuneration.id}', follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/remunerations_view')
+
+
+def test_delete_remuneration_removes_remuneration(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    client.get(f'/remuneration_delete/{remuneration.id}', follow_redirects=False)
+    assert db_session.query(Remuneration).count() == 0
+
+
+def test_delete_remuneration_not_found(client: TestClient) -> None:
+    response = client.get('/remuneration_delete/100', follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_open_edit_remuneration_form_shows_current_remuneration_date(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(remuneration_date=date(2026, 5, 5))
+    db_session.add(remuneration)
+    db_session.flush()
+
+    response = client.get(f'/remuneration_edit/{remuneration.id}')
+    assert 'value="2026-05-05"' in response.text
+
+
+def test_open_edit_remuneration_form_not_found(client: TestClient) -> None:
+    response = client.get('/remuneration_edit/100')
+    assert response.status_code == 404
+
+
+def test_edit_remuneration_form_field_names_match_schema(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    response = client.get(f'/remuneration_edit/{remuneration.id}')
+    assert form_field_names(response.text) == set(schemas.RemunerationUpdate.model_fields)
+
+
+def test_submit_edit_remuneration_redirects_to_remunerations_view(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    response = client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'remuneration_amount_jpy': '25000'},
+        follow_redirects=False,
+    )
+    assert (response.status_code, response.headers['location']) == (303, '/remunerations_view')
+
+
+def test_submit_edit_remuneration_changes_remuneration_amount_jpy(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'remuneration_amount_jpy': '25000'},
+        follow_redirects=False,
+    )
+    assert remuneration.remuneration_amount_jpy == 25000
+
+
+def test_submit_edit_remuneration_changes_remuneration_source(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'remuneration_source': 'EBAY'},
+        follow_redirects=False,
+    )
+    assert remuneration.remuneration_source == item_enums.RemunerationSource.EBAY
+
+
+def test_submit_edit_remuneration_changes_item_id_to_none(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+    remuneration = remuneration_factory.get(item_id=item.id)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'item_id': ''},
+        follow_redirects=False,
+    )
+    assert remuneration.item_id is None
+
+
+def test_submit_edit_remuneration_cleared_required_field_shows_error(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get()
+    db_session.add(remuneration)
+    db_session.flush()
+
+    response = client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'remuneration_amount_jpy': ''},
+        follow_redirects=False,
+    )
+    assert 'cannot be removed' in response.text
+
+
+def test_submit_edit_remuneration_cleared_required_field_leaves_remuneration_amount_jpy(
+    client: TestClient,
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    remuneration = remuneration_factory.get(remuneration_amount_jpy=18000)
+    db_session.add(remuneration)
+    db_session.flush()
+
+    client.post(
+        f'/remuneration_edit/{remuneration.id}',
+        data={'remuneration_amount_jpy': ''},
+        follow_redirects=False,
+    )
+    assert remuneration.remuneration_amount_jpy == 18000
+
+
+ADD_EXPENSE_FORM_DATA = {
+    'order_item': 'Toploaders',
+    'order_type': 'PACKAGING',
+    'volume': '2',
+    'cost_jpy': '1200',
+    'expense_date': '2025-06-01',
+    'expense_location': 'AMAZON',
+}
+
+
+def test_show_add_expense_form(client: TestClient) -> None:
+    response = client.get('/add_expense')
+    assert response.status_code == 200
+    assert 'Add New Expense' in response.text
+
+
+def test_add_expense_form_field_names_match_schema(client: TestClient) -> None:
+    response = client.get('/add_expense')
+    assert form_field_names(response.text) == set(schemas.ExpenseCreate.model_fields)
+
+
+def test_submit_add_expense_form_redirects_to_root(client: TestClient) -> None:
+    response = client.post('/add_expense', data=ADD_EXPENSE_FORM_DATA, follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/')
+
+
+def test_submit_add_expense_form_stores_given_values(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post('/add_expense', data=ADD_EXPENSE_FORM_DATA, follow_redirects=False)
+
+    expense = db_session.query(Expense).one()
+    assert column_values(expense) == {
+        'order_item': 'Toploaders',
+        'order_type': item_enums.ExpenseVariant.PACKAGING,
+        'volume': 2,
+        'cost_jpy': 1200,
+        'expense_date': date(2025, 6, 1),
+        'expense_location': item_enums.ExpenseSource.AMAZON,
+    }
+
+
+def test_submit_add_expense_form_missing_required_field_returns_422(client: TestClient) -> None:
+    response = client.post(
+        '/add_expense',
+        data={**ADD_EXPENSE_FORM_DATA, 'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert response.status_code == 422
+
+
+def test_submit_add_expense_form_missing_required_field_adds_no_row(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    client.post(
+        '/add_expense',
+        data={**ADD_EXPENSE_FORM_DATA, 'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert db_session.query(Expense).count() == 0
+
+
+def test_view_expenses_no_expenses(client: TestClient) -> None:
+    response = client.get('/expenses_view')
+    assert 'No expenses found.' in response.text
+
+
+def test_view_expenses_shows_order_item(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(order_item='SMOKE_TEST_EXPENSE'))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'SMOKE_TEST_EXPENSE' in response.text
+
+
+def test_view_expenses_shows_formatted_order_type(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(order_type=item_enums.ExpenseVariant.POSTAGE_COST))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'Postage Cost' in response.text
+
+
+def test_view_expenses_shows_formatted_expense_location(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(expense_location=item_enums.ExpenseSource.CARD_FANATIC))
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'Card Fanatic' in response.text
+
+
+def test_view_expenses_with_expense_hides_empty_message(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get())
+    db_session.flush()
+
+    response = client.get('/expenses_view')
+    assert 'No expenses found.' not in response.text
+
+
+def test_delete_expense_redirects_to_expenses_view(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_delete/{expense.id}', follow_redirects=False)
+    assert (response.status_code, response.headers['location']) == (303, '/expenses_view')
+
+
+def test_delete_expense_removes_expense(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.get(f'/expense_delete/{expense.id}', follow_redirects=False)
+    assert db_session.query(Expense).count() == 0
+
+
+def test_delete_expense_not_found(client: TestClient) -> None:
+    response = client.get('/expense_delete/100', follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_open_edit_expense_form_shows_current_order_item(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(order_item='SMOKE_TEST_EXPENSE')
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_edit/{expense.id}')
+    assert 'value="SMOKE_TEST_EXPENSE"' in response.text
+
+
+def test_open_edit_expense_form_not_found(client: TestClient) -> None:
+    response = client.get('/expense_edit/100')
+    assert response.status_code == 404
+
+
+def test_edit_expense_form_field_names_match_schema(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.get(f'/expense_edit/{expense.id}')
+    assert form_field_names(response.text) == set(schemas.ExpenseUpdate.model_fields)
+
+
+def test_submit_edit_expense_redirects_to_expenses_view(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': '2500'},
+        follow_redirects=False,
+    )
+    assert (response.status_code, response.headers['location']) == (303, '/expenses_view')
+
+
+def test_submit_edit_expense_changes_cost_jpy(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': '2500'},
+        follow_redirects=False,
+    )
+    assert expense.cost_jpy == 2500
+
+
+def test_submit_edit_expense_changes_expense_location(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'expense_location': 'RAKUTEN'},
+        follow_redirects=False,
+    )
+    assert expense.expense_location == item_enums.ExpenseSource.RAKUTEN
+
+
+def test_submit_edit_expense_cleared_required_field_shows_error(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get()
+    db_session.add(expense)
+    db_session.flush()
+
+    response = client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert 'cannot be removed' in response.text
+
+
+def test_submit_edit_expense_cleared_required_field_leaves_cost_jpy(
+    client: TestClient,
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    expense = expense_factory.get(cost_jpy=1800)
+    db_session.add(expense)
+    db_session.flush()
+
+    client.post(
+        f'/expense_edit/{expense.id}',
+        data={'cost_jpy': ''},
+        follow_redirects=False,
+    )
+    assert expense.cost_jpy == 1800

@@ -27,6 +27,7 @@ from src.database import (
     get_db,
 )
 from src.models import (
+    Expense,
     GradingRecord,
     Item,
     Refund,
@@ -34,6 +35,7 @@ from src.models import (
     Submission,
 )
 from src.schemas import (
+    ExpenseCreate,
     ItemBase,
     ItemCreate,
     RefundCreate,
@@ -474,6 +476,58 @@ def remuneration_create_factory() -> RemunerationCreateFactory:
     return RemunerationCreateFactory()
 
 
+class ExpenseFactory:
+    def get(
+        self,
+        idx: int = 1,
+        order_item: str = 'Sleeves',
+        order_type: item_enums.ExpenseVariant = item_enums.ExpenseVariant.OTHER,
+        volume: int = 1,
+        cost_jpy: int = 1000,
+        expense_date: date = date(2026, 3, 1),
+        expense_location: item_enums.ExpenseSource = item_enums.ExpenseSource.OTHER,
+    ) -> Expense:
+        return Expense(
+            id=idx,
+            order_item=order_item,
+            order_type=order_type,
+            volume=volume,
+            cost_jpy=cost_jpy,
+            expense_date=expense_date,
+            expense_location=expense_location,
+        )
+
+
+@pytest.fixture
+def expense_factory() -> ExpenseFactory:
+    return ExpenseFactory()
+
+
+class ExpenseCreateFactory:
+    def get(
+        self,
+        order_item: str = 'Sleeves',
+        order_type: item_enums.ExpenseVariant = item_enums.ExpenseVariant.OTHER,
+        volume: int = 1,
+        cost_jpy: int = 1000,
+        expense_date: date = date(2026, 3, 1),
+        expense_location: item_enums.ExpenseSource = item_enums.ExpenseSource.OTHER,
+    ) -> ExpenseCreate:
+        return ExpenseCreate(
+            order_item=order_item,
+            order_type=order_type,
+            volume=volume,
+            cost_jpy=cost_jpy,
+            expense_date=expense_date,
+            expense_location=expense_location,
+        )
+
+
+@pytest.fixture
+def expense_create_factory() -> ExpenseCreateFactory:
+    return ExpenseCreateFactory()
+
+
 @pytest.fixture
 def item_with_submissions_factory(
     db_session: Session,
@@ -581,3 +635,7 @@ def item_with_submissions_factory(
 def form_field_names(html: str) -> set[str]:
     form = html[html.index('<form method="post"') : html.index('</form>')]
     return set(re.findall(r'<(?:input|select|textarea)[^>]*name="(\w+)"', form))
+
+
+def column_values(obj: Base) -> dict[str, object]:
+    return {c.name: getattr(obj, c.name) for c in obj.__table__.columns if c.name != 'id'}
