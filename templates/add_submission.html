@@ -1,111 +1,104 @@
 {% extends 'base.html' %}
 
-{% block title %}Add Submission{% endblock %}
+{% block title %}Add submission{% endblock %}
+{% block theme %}green{% endblock %}
+
+{% macro item_row(item_id='') %}
+  <tr>
+    <td><button class="btn btn-sm btn-primary open-item-search" type="button">Select</button></td>
+    <td><input type="number" name="item_ids" class="in item-id-input" value="{{ item_id }}" required></td>
+    <td class="item-name strong"></td>
+    <td class="item-set"></td>
+    <td class="item-type"></td>
+    <td class="item-language"></td>
+    <td class="item-intent"></td>
+    <td class="item-purchase-date"></td>
+    <td class="item-purchase-price num"></td>
+    <td class="item-status"></td>
+    <td class="item-qualifiers wrap"></td>
+    <td class="item-details wrap"></td>
+    <td class="functions-col">
+      <div class="row-actions">
+        <button type="button" class="btn btn-sm insert-row-btn" aria-label="Insert row above">↑</button>
+        <button type="button" class="btn btn-sm btn-danger delete-row-btn" aria-label="Delete row">×</button>
+      </div>
+    </td>
+  </tr>
+{% endmacro %}
 
 {% block content %}
-  <h1>Add New Submission</h1>
-  <a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
+  {% if error_message %}
+    <div class="error-message">{{ error_message }}</div>
+  {% endif %}
 
-<form method="post" action="/add_submission" enctype="application/x-www-form-urlencoded">
-  <label for="submission_number">Submission Number:</label>
-  <input type="number" id="submission_number" name="submission_number"
-        value="{{ submission_number if submission_number is defined else next_new_sub_num }}" required><br><br>
+  <form method="post" action="/add_submission" enctype="application/x-www-form-urlencoded" class="form-stack">
+    <section class="card">
+      <h2 class="card-title">Submission</h2>
+      <div class="card-fields-3">
+        <div class="field">
+          <label class="lab" for="submission_number">Submission number</label>
+          <input class="in" type="number" id="submission_number" name="submission_number"
+            value="{{ submission_number if submission_number is defined else next_new_sub_num }}" required>
+        </div>
+        <div class="field">
+          <label class="lab" for="submission_company">Company</label>
+          <select class="in" id="submission_company" name="submission_company">
+            {% for grading_company in grading_company_enum if grading_company.name != 'RAW' %}
+              <option value="{{ grading_company.name }}" {% if grading_company.name == submission_company %}selected{% endif %}>
+                {{ grading_company.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="lab" for="submission_date">Submission date</label>
+          <input class="in" type="date" id="submission_date" name="submission_date" required>
+        </div>
+      </div>
+    </section>
 
-  <label>Submission Company:</label>
-  <select name="submission_company">
-    {% for grading_company in grading_company_enum %}
-      {% if grading_company.name != 'RAW' %}
-        <option value="{{ grading_company.name }}"
-          {% if grading_company.name == submission_company %}selected{% endif %}>
-          {{ grading_company.name }}
-        </option>
-      {% endif %}
-    {% endfor %}
-  </select><br><br>
-
-  <label>Submission Date:</label>
-  <input type="date" name="submission_date" required><br><br>
-
-  <table id="submissions-table" border="1" cellpadding="5">
-    <thead>
-      <tr>
-        <th class="search-col"></th>
-        <th>Item ID</th>
-        <th>Name</th>
-        <th>Set</th>
-        <th>Type</th>
-        <th>Language</th>
-        <th>Intent</th>
-        <th>Purchase Date</th>
-        <th>Purchase Price</th>
-        <th>Status</th>
-        <th>Qualifiers</th>
-        <th>Details</th>
-        <th class="functions-col"></th>
-      </tr>
-    </thead>
-    <tbody id="submissions-tbody">
-      {% if item_ids %}
-        {% for item_id in item_ids %}
+    <div class="table-scroll">
+      <table id="submissions-table" class="data-table">
+        <thead>
           <tr>
-            <td><button class="open-item-search" type="button">Select</button></td>
-            <td><input type="number" name="item_ids" class="item-id-input" value="{{ item_id }}" required></td>
-            <td class="item-name"></td>
-            <td class="item-set"></td>
-            <td class="item-type"></td>
-            <td class="item-language"></td>
-            <td class="item-intent"></td>
-            <td class="item-purchase-date"></td>
-            <td class="item-purchase-price"></td>
-            <td class="item-status"></td>
-            <td class="item-qualifiers"></td>
-            <td class="item-details"></td>
-            <td class="functions-col">
-              <button type="button" class="insert-row-btn">↑</button>
-              <button type="button" class="delete-row-btn">Del</button>
-            </td>
+            <th scope="col" class="search-col"><span class="sr-only">Search</span></th>
+            <th scope="col">Item ID</th>
+            <th scope="col">Name</th>
+            <th scope="col">Set</th>
+            <th scope="col">Type</th>
+            <th scope="col">Language</th>
+            <th scope="col">Intent</th>
+            <th scope="col">Purchase date</th>
+            <th scope="col" class="num">Purchase price</th>
+            <th scope="col">Status</th>
+            <th scope="col">Qualifiers</th>
+            <th scope="col">Details</th>
+            <th scope="col" class="functions-col"><span class="sr-only">Row actions</span></th>
           </tr>
-        {% endfor %}
-      {% else %}
-        <tr>
-          <td><button class="open-item-search" type="button">Select</button></td>
-          <td><input type="number" name="item_ids" class="item-id-input" required></td>
-          <td class="item-name"></td>
-          <td class="item-set"></td>
-          <td class="item-type"></td>
-          <td class="item-language"></td>
-          <td class="item-intent"></td>
-          <td class="item-purchase-date"></td>
-          <td class="item-purchase-price"></td>
-          <td class="item-status"></td>
-          <td class="item-qualifiers"></td>
-          <td class="item-details"></td>
-          <td class="functions-col">
-            <button type="button" class="insert-row-btn">↑</button>
-            <button type="button" class="delete-row-btn">Del</button>
-          </td>
-        </tr>
-      {% endif %}
-    </tbody>
-  </table>
+        </thead>
+        <tbody id="submissions-tbody">
+          {% for item_id in item_ids or [''] %}
+            {{ item_row(item_id) }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-  <button type="button" id="add-row">Add Row</button><br><br>
-  <button type="submit" onclick="return confirm('Confirm Submission');"
-    >Submit Submissions
-  </button>
-</form>
+    <div class="form-actions">
+      <button type="button" id="add-row" class="btn">+ Add row</button>
+      <button type="submit" class="btn btn-primary" onclick="return confirm('Confirm Submission');">Submit submission</button>
+    </div>
+  </form>
 
-<dialog id="item-selection-dialog">
-  <div class="dialog-panel">
-    <div id="item-selection-content"></div>
-  </div>
-</dialog>
+  <template id="submission-row-template">{{ item_row() }}</template>
 
-{% if error_message %}
-  <div class="error-message" style="color: red; margin-top: 1em;">
-    {{ error_message }}
-  </div>
-{% endif %}
+  <dialog id="item-selection-dialog">
+    <div class="dialog-panel">
+      <div id="item-selection-content"></div>
+    </div>
+  </dialog>
+{% endblock %}
 
-<script type="module" src="/static/js/pages/add_submission.js"></script>
+{% block scripts %}
+  <script type="module" src="/static/js/pages/add_submission.js"></script>
 {% endblock %}

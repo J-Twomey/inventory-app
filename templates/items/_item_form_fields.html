@@ -1,0 +1,93 @@
+{# Shared by add_item.html and edit_item.html. Without an `item` (adding) the fields start blank and the required ones are marked. #}
+{% import 'macros/ui.html' as ui %}
+{% set adding = item is not defined %}
+{% set f = {} if adding else item %}
+
+<div class="card-grid">
+  <section class="card card-span-2">
+    <h2 class="card-title">General</h2>
+    <div class="card-fields-2">
+      {{ ui.text_field('Name', 'name', f.name, required=adding) }}
+      {{ ui.text_field('Set name', 'set_name', f.set_name, required=adding) }}
+      {{ ui.select_field('Category', 'category', category_enum, f.category, required=adding) }}
+      {{ ui.select_field('Language', 'language', language_enum, f.language) }}
+      {% if adding %}
+        {{ ui.select_field('Status', 'status', status_enum | rejectattr('name', 'eq', 'SUBMITTED'), status_enum.ORDER) }}
+      {% else %}
+        {{ ui.select_field('Status', 'status', status_enum, f.status) }}
+      {% endif %}
+      {{ ui.select_field('Intent', 'intent', intent_enum, f.intent) }}
+      {{ ui.select_field('Object variant', 'object_variant', object_variant_enum, f.object_variant) }}
+      <div class="field field-checks">
+        {{ ui.check_field('Audit target', 'audit_target', f.audit_target) }}
+      </div>
+      <div class="span-2">
+        {{ ui.text_field('Details', 'details', f.details) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Qualifiers</h2>
+    <div class="chip-row">
+      {% for qualifier in qualifier_enum %}
+        <label class="toggle-chip">
+          <input type="checkbox" name="qualifiers" value="{{ qualifier.name }}" {% if not adding and qualifier in f.qualifiers %}checked{% endif %}>
+          {{ qualifier | enum }}
+        </label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Purchase</h2>
+    <div class="card-fields">
+      {% if adding %}
+        <div class="field">
+          <label class="lab" for="purchase_date">Purchase date</label>
+          <div class="date-control">
+            <button type="button" class="btn btn-sm" id="date-decrease" aria-label="Previous day">−</button>
+            <input class="in" type="date" name="purchase_date" id="purchase_date" required>
+            <button type="button" class="btn btn-sm" id="date-increase" aria-label="Next day">+</button>
+          </div>
+        </div>
+      {% else %}
+        {{ ui.text_field('Purchase date', 'purchase_date', f.purchase_date, type='date') }}
+      {% endif %}
+      <div class="card-fields-2">
+        {{ ui.text_field('Price ¥', 'purchase_price', f.purchase_price, type='number', required=adding) }}
+        {{ ui.text_field('Import fee ¥', 'import_fee', 0 if adding else f.import_fee, type='number', required=adding) }}
+      </div>
+      {{ ui.select_field('Grading company', 'purchase_grading_company', grading_company_enum, f.purchase_grading_company, fmt='upper') }}
+      <div class="card-fields-2">
+        {{ ui.text_field('Grade', 'purchase_grade', f.purchase_grade, type='number', step='any') }}
+        {{ ui.text_field('Cert #', 'purchase_cert', f.purchase_cert, type='number') }}
+      </div>
+      {{ ui.check_field('Cracked from purchase', 'cracked_from_purchase', f.cracked_from_purchase) }}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Listing</h2>
+    <div class="card-fields">
+      {{ ui.text_field('List price', 'list_price', f.list_price, type='number', step='any') }}
+      {{ ui.select_field('List type', 'list_type', list_type_enum, f.list_type) }}
+      {{ ui.text_field('List date', 'list_date', f.list_date, type='date') }}
+      {{ ui.select_field('Selling platform', 'selling_platform', selling_platform_enum, f.selling_platform, fmt='platform', blank=true) }}
+    </div>
+  </section>
+
+  <section class="card card-span-2">
+    <h2 class="card-title">Sale</h2>
+    <div class="card-fields-2">
+      {{ ui.text_field('Sale total', 'sale_total', f.sale_total, type='number', step='any') }}
+      {{ ui.text_field('Sale date', 'sale_date', f.sale_date, type='date') }}
+      {{ ui.text_field('Shipping', 'shipping', f.shipping, type='number', step='any') }}
+      {{ ui.text_field('Sale fee', 'sale_fee', f.sale_fee, type='number', step='any') }}
+      {{ ui.text_field('JPY exchange rate', 'jpy_exchange_rate', f.jpy_exchange_rate, type='number', step='any', placeholder='1 for JPY sales') }}
+      <div class="field field-checks">
+        {{ ui.check_field('Group discount', 'group_discount', f.group_discount) }}
+      </div>
+    </div>
+  </section>
+</div>

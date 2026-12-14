@@ -1,12 +1,20 @@
-export function initDetailsToggle(root = document) {
-  root.querySelectorAll('.details-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.itemId;
-      const row = document.getElementById(`details-${id}`);
-      if (!row) return;
+let listening = false;
 
-      row.style.display =
-        row.style.display === 'none' ? 'table-row' : 'none';
-    });
+// Delegated so rows swapped in later (e.g. the item lookup dialog's search results) still work
+export function initDetailsToggle() {
+  if (listening) return;
+  listening = true;
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.details-btn');
+    if (!btn) return;
+
+    const row = document.getElementById(`details-${btn.dataset.itemId}`);
+    if (!row) return;
+
+    const opening = row.style.display === 'none';
+    row.style.display = opening ? 'table-row' : 'none';
+    btn.classList.toggle('active', opening);
+    btn.setAttribute('aria-expanded', String(opening));
   });
 }

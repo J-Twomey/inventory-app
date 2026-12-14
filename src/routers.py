@@ -167,6 +167,7 @@ def view_items(
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,
+            'num_results': num_results,
             'selection_mode': selection_mode,
         },
     )

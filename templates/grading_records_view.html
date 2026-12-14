@@ -1,133 +1,83 @@
 {% extends 'base.html' %}
+{% import 'macros/ui.html' as ui %}
 
-{% block title %}Grading Records List{% endblock %}
+{% block title %}Grading Records{% endblock %}
+{% block theme %}gray{% endblock %}
+
+{% block page_actions %}
+  <a href="/add_submission" class="btn btn-primary">+ Add submission</a>
+{% endblock %}
 
 {% block content %}
-<a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
+  <div class="filter-bar">
+    {{ ui.max_rows_form(request, show_limit) }}
+  </div>
 
-<form method="get" style="float: right;">
-  <label>
-    Max Rows:
-    <input
-      type="number"
-      name="show_limit"
-      value="{{ show_limit }}"
-      min="1"
-      step="1"
-      style="width: 5em;"
-      onchange="this.form.submit()"
-    >
-  </label>
-</form>
+  {% set columns = [
+    ('Sub #', '', 'center'), ('Item ID', '', 'num'), ('Item', '', ''), ('Set', '', ''),
+    ('Language', '', ''), ('Type', '', ''), ('Company', 'Grading', 'grp-alt'),
+    ('Cert', 'Grading', 'grp-alt'), ('Grade', 'Grading', 'grp-alt'),
+    ('Item cost', 'Cost', 'num'), ('Grading fee', 'Cost', 'num'), ('Total', 'Cost', 'num'),
+    ('Received', 'Result', 'grp-alt num'), ('Net', 'Result', 'grp-alt num'), ('Actions', '', ''),
+  ] %}
 
-<div style="margin-top: 25px; font-size: 14px;">
-  <table border="1" cellpadding="6" cellspacing="0">
-    <thead>
-      <tr>
-        <th>Sub #</th>
-        <th>Item</th>
-        <th>Set</th>
-        <th>Language</th>
-        <th>Type</th>
-        <th>Company</th>
-        <th>Cert</th>
-        <th>Grade</th>
-        <th>Cost</th>
-        <th>Grade Fee</th>
-        <th>Total Cost</th>
-        <th>Received</th>
-        <th>Net</th>
-        <th>Actions</th>
-        <th>Item ID</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for record in records %}
-        {% set cost = record.original_item.purchase_price + record.original_item.import_fee %}
-        {% set total_cost = cost + record.grading_fee if record.grading_fee is not none else cost %}
-        {% set net = record.original_item.return_jpy - total_cost if record.original_item.return_jpy is not none else none %}
-        <tr class="
-          {% if record.is_cracked %}
-            yellow
-          {% elif record.original_item.return_jpy is not none %}
-            gray
-          {% endif %}
-        ">
-          <td class="centre-aligned">{{ record.submission_number }}</td>
-          <td>{{ record.original_item.name }}</td>
-          <td>{{ record.original_item.set_name }}</td>
-          <td>{{ record.original_item.language | enum }}</td>
-          <td>{{ record.original_item.category | enum }}</td>
-          <td>{{ record.submission_company | grading_company_enum_format }}</td>
-          <td class="centre-aligned {{ 'faint' if record.grade is none else '' }}">{{ record.cert }}</td>
-          <td class="centre-aligned {{ 'faint' if record.grade is none else '' }}">
-            {% if record.grade is none %}
-              ''
-            {% elif record.grade == record.grade | int %}
-              {{ record.grade | int }}
-            {% else %}
-              {{ record.grade }}
-            {% endif %}
-          </td>
-          <td class="right-aligned">{{ cost | yen }}</td>
-          <td class="right-aligned {{ 'faint' if record.grade is none else '' }}">
-            {{ record.grading_fee | yen }}
-          </td>
-          <td class="right-aligned">{{ total_cost | yen }}</td>
-          <td class="right-aligned {{ 'faint' if record.original_item.return_jpy is none else '' }}">
-            {{ '' if record.original_item.return_jpy is none else record.original_item.return_jpy | yen }}
-          </td>
-          <td class="
-            right-aligned
-            {% if net is none %}
-              faint
-            {% elif net > 0 %}
-              green
-            {% endif %}
-          ">
-            {{ '' if record.original_item.return_jpy is none else net | yen }}
-          </td>
-          <td>
-            {% if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item %}
-              <a href="/grading_record_delete/{{ record.id }}?confirm_resub_removal=true"
-                      onclick="return confirm('This item has an intent of RESUB. Deleting this grading record will remove its grade, and its intent will be changed to TBD.\n\nContinue?')"
-                      style="color: red; margin-right: 10px;">
-            {% else %}
-              <a href="/grading_record_delete/{{ record.id }}"
-                      onclick="return confirm('Are you sure you want to delete this grading record?')"
-                      style="color: red; margin-right: 10px;">
-            {% endif %}
-              Del
-            </a>
-            <a href="/grading_record_edit/{{ record.id }}" style="color: purple;">
-              Edit
-            </a>
-          </td>
-          <td class="right-aligned">{{ record.item_id }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-<br>
+  <div class="table-scroll">
+    <table class="data-table">
+      {{ ui.table_head(columns) }}
+      <tbody>
+        {% for record in records %}
+          {% set item = record.original_item %}
+          {% set cost = item.purchase_price + item.import_fee %}
+          {% set total_cost = cost + record.grading_fee if record.grading_fee is not none else cost %}
+          {% set net = item.return_jpy - total_cost if item.return_jpy is not none else none %}
+          <tr class="{{ 'row-cracked' if record.is_cracked else ('row-sold' if item.return_jpy is not none else '') }}">
+            <td class="center strong">{{ record.submission_number }}</td>
+            <td class="num">#{{ record.item_id }}</td>
+            <td class="strong">{{ item.name }}</td>
+            <td>{{ item.set_name }}</td>
+            <td>{{ item.language | enum }}</td>
+            <td>{{ item.category | enum }}</td>
+            <td>{{ record.submission_company | grading_company_enum_format }}</td>
+            <td>{{ record.cert if record.cert is not none else ui.dash() }}</td>
+            <td>
+              {% if record.grade is not none %}
+                {{ ui.grade_chip(record.submission_company, record.grade) }}
+              {% else %}
+                {{ ui.dash() }}
+              {% endif %}
+            </td>
+            <td class="num">{{ cost | yen }}</td>
+            <td class="num">{{ record.grading_fee | yen if record.grading_fee is not none else ui.dash() }}</td>
+            <td class="num">{{ total_cost | yen }}</td>
+            <td class="num">{{ item.return_jpy | yen if item.return_jpy is not none else ui.dash() }}</td>
+            <td class="num">{{ ui.net_chip(net, net | yen) }}</td>
+            <td>
+              <div class="row-actions">
+                <a href="/grading_record_edit/{{ record.id }}" class="btn btn-sm">Edit</a>
+                {% if item.intent.name == 'RESUB' and record.is_newest_for_item %}
+                  <a href="/grading_record_delete/{{ record.id }}?confirm_resub_removal=true" class="btn btn-sm btn-danger"
+                    aria-label="Delete grading record"
+                    onclick="return confirm('This item has an intent of RESUB. Deleting this grading record will remove its grade, and its intent will be changed to TBD.\n\nContinue?')">×</a>
+                {% else %}
+                  <a href="/grading_record_delete/{{ record.id }}" class="btn btn-sm btn-danger"
+                    aria-label="Delete grading record"
+                    onclick="return confirm('Are you sure you want to delete this grading record?')">×</a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="{{ columns | length }}" class="empty-state">No grading records found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-<div class="pagination">
-  {% if prev_url != "none" %}
-    <a href="{{ prev_url }}" class="btn btn-black btn-small"><span>Previous</span></a>
-  {% else %}
-    <span class="btn btn-black-disabled btn-small"><span><<< End</span></span>
-  {% endif %}
+  {{ ui.pagination(prev_url, next_url) }}
+{% endblock %}
 
-  {% if next_url != "none" %}
-    <a href="{{ next_url }}" class="btn btn-black btn-small"><span>Next</span></a>
-  {% else %}
-    <span class="btn btn-black-disabled btn-small"><span>End >>></span></span>
-  {% endif %}
-</div>
-
-{% if not records %}
-  <p>No grading records found.</p>
-{% endif %}
-
-<script type="module" src="/static/js/pages/grading_records_view.js"></script>
+{% block scripts %}
+  <script type="module" src="/static/js/pages/grading_records_view.js"></script>
 {% endblock %}

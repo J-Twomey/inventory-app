@@ -1,175 +1,37 @@
 {% extends 'base.html' %}
 
-{% block title %}Edit Item{% endblock %}
+{% block title %}Edit item #{{ item.id }}{% endblock %}
+{% block heading %}{{ item.name }} <span class="heading-id">#{{ item.id }}</span>{% endblock %}
+{% block theme %}yellow{% endblock %}
+
+{% block crumb %}<a class="crumb" href="/items_view">← Items</a>{% endblock %}
 
 {% block content %}
-<h1>Item Edit</h1>
-<div>
-  <a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
-  <a href="/items_view" class="btn btn-blue btn-small margin-bottom-20 inline">Back To View Page</a>
-</div>
-
-<form method="post"
-  action="/edit/{{ item.id }}"
-  data-item-intent="{{ item.intent.name }}"
-  data-has-submissions="{{ 'true' if item.submissions else 'false' }}"
->
-
-  <label>Name:</label>
-  <input type="text" name="name" value="{{ item.name }}"><br><br>
-
-  <label>Set Name:</label>
-  <input type="text" name="set_name" value="{{ item.set_name }}"><br><br>
-
-  <label>Category:</label>
-  <select name="category">
-    {% for category in category_enum %}
-      <option value="{{ category.name }}" {% if item.category == category %}selected{% endif %}>
-        {{ category.name.title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Language:</label>
-  <select name="language">
-    {% for language in language_enum %}
-      <option value="{{ language.name }}" {% if item.language == language %}selected{% endif %}>
-        {{ language.name.replace('_', '').title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Qualifiers:</label><br>
-  {% if item %}
-    {% set selected_qualifiers = item.qualifiers | list %}
-  {% else %}
-    {% set selected_qualifiers = [] %}
-  {% endif %}
-
-  {% for qualifier in qualifier_enum %}
-    <label>
-      <input type="checkbox" name="qualifiers" value="{{ qualifier.name }}" {% if item and qualifier in selected_qualifiers %}checked{% endif %}>
-      {{ qualifier.name.replace('_', ' ').title() }}
-    </label><br>
-  {% endfor %}
-  <br><br>
-
-  <label>Details:</label>
-  <input type="text" name="details" value="{{ item.details }}"><br><br>
-
-  <label>Purchase Date:</label>
-  <input type="date" name="purchase_date" value="{{ item.purchase_date }}"><br><br>
-
-  <label>Purchase Price:</label>
-  <input type="number" name="purchase_price" value="{{ item.purchase_price }}"><br><br>
-
-  <label>Status:</label>
-  <select name="status">
-    {% for status in status_enum %}
-      <option value="{{ status.name }}" {% if item.status == status %}selected{% endif %}>
-        {{ status.name.title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Intent:</label>
-  <select name="intent">
-    {% for intent in intent_enum %}
-      <option value="{{ intent.name }}" {% if item.intent == intent %}selected{% endif %}>
-        {{ intent.name.title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Import Fee:</label>
-  <input type="number" name="import_fee" value="{{ item.import_fee }}"><br><br>
-
-  <label>Purchase Grading Company:</label>
-  <select name="purchase_grading_company">
-    {% for grading_company in grading_company_enum %}
-      <option value="{{ grading_company.name }}" {% if item.purchase_grading_company == grading_company %}selected{% endif %}>
-        {{ grading_company.name }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Purchase Grade:</label>
-  <input type="number" name="purchase_grade" step="any" value="{{ item.purchase_grade }}"><br><br>
-
-  <label>Purchase Cert #:</label>
-  <input type="number" name="purchase_cert" value="{{ item.purchase_cert }}"><br><br>
-
-  <label>List Price:</label>
-  <input type="number" name="list_price" step="any" value="{{ item.list_price }}"><br><br>
-
-  <label>List Type:</label>
-  <select name="list_type">
-    {% for list_type in list_type_enum %}
-      <option value="{{ list_type.name }}" {% if item.list_type == list_type %}selected{% endif %}>
-        {{ list_type.name.replace('_', ' ').title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>List Date:</label>
-  <input type="date" name="list_date" value="{{ item.list_date }}"><br><br>
-
-  <label>Selling Platform:</label>
-  <select name="selling_platform">
-    <option value="" {% if item.selling_platform is none %}selected{% endif %}></option>
-    {% for selling_platform in selling_platform_enum %}
-      <option value="{{ selling_platform.name }}" {% if item.selling_platform == selling_platform %}selected{% endif %}>
-        {{ selling_platform | selling_platform_enum_format }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Sale Total:</label>
-  <input type="number" name="sale_total" step="any" value="{{ item.sale_total }}"><br><br>
-
-  <label>Sale Date:</label>
-  <input type="date" name="sale_date" value="{{ item.sale_date }}"><br><br>
-
-  <label>Shipping:</label>
-  <input type="number" name="shipping" step="any" value="{{ item.shipping }}"><br><br>
-
-  <label>Sale Fee:</label>
-  <input type="number" name="sale_fee" step="any" value="{{ item.sale_fee }}"><br><br>
-
-  <label>JPY Exchange Rate (1 for JPY sales):</label>
-  <input type="number" name="jpy_exchange_rate" step="any" value="{{ item.jpy_exchange_rate }}"><br><br>
-
-  <label>Group Discount:</label>
-  <input type="checkbox" name="group_discount" {% if item.group_discount %}checked{% endif %}><br><br>
-
-  <label>Object Variant:</label>
-  <select name="object_variant">
-    {% for object_variant in object_variant_enum %}
-      <option value="{{ object_variant.name }}" {% if item.object_variant == object_variant %}selected{% endif %}>
-        {{ object_variant.name.replace('_', ' ').title() }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Audit Target:</label>
-  <input type="checkbox" name="audit_target" {% if item.audit_target %}checked{% endif %}><br><br>
-
-  <label>Cracked From Purchase:</label>
-  <input type="checkbox" name="cracked_from_purchase" {% if item.cracked_from_purchase %}checked{% endif %}><br><br>
-
-  <button type="submit">Save Changes</button>
-</form>
-
-{% if error_message %}
-  <dialog id="edit-error-dialog">
-    <div class="error-message" style="color: red;">
-      {{ error_message }}
+  <form method="post"
+    action="/edit/{{ item.id }}"
+    class="form-stack"
+    data-item-intent="{{ item.intent.name }}"
+    data-has-submissions="{{ 'true' if item.submissions else 'false' }}"
+  >
+    {% include 'items/_item_form_fields.html' %}
+    <div class="form-actions">
+      <a href="/items_view" class="btn btn-link">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save changes</button>
     </div>
-    <form method="dialog">
-      <button>Close</button>
-    </form>
-  </dialog>
-{% endif %}
+  </form>
 
-<script type="module" src="/static/js/pages/edit_item.js"></script>
+  {% if error_message %}
+    <dialog id="edit-error-dialog">
+      <div class="dialog-panel">
+        <div class="error-message">{{ error_message }}</div>
+        <form method="dialog" class="form-actions">
+          <button class="btn">Close</button>
+        </form>
+      </div>
+    </dialog>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script type="module" src="/static/js/pages/edit_item.js"></script>
 {% endblock %}

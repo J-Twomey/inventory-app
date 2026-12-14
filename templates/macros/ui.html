@@ -1,0 +1,167 @@
+{% macro dash() %}<span class="empty">—</span>{% endmacro %}
+
+
+{% macro status_chip(status) %}
+  {%- if status is not none -%}
+    <span class="chip status-{{ status.name | lower }}">{{ status | enum }}</span>
+  {%- else -%}
+    {{ dash() }}
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro grade_chip(company, grade) %}
+  {%- if grade is not none -%}
+    <span class="chip grade-{{ company.name | lower }}">
+      {{- company | grading_company_enum_format }} {{ grade | int if grade == grade | int else grade -}}
+    </span>
+  {%- else -%}
+    <span class="muted">Raw</span>
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro net_chip(value, text) %}
+  {%- if value is none -%}
+    {{ dash() }}
+  {%- else -%}
+    <span class="net {{ 'net-gain' if value > 0 else 'net-loss' }}">{{ text }}</span>
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro enum_options(members, selected, fmt='enum', any_label='Any') %}
+  {%- if any_label is not none %}<option value="">{{ any_label }}</option>{% endif %}
+  {%- for m in members %}
+    <option value="{{ m.name }}" {% if selected == m %}selected{% endif %}>
+      {%- if fmt == 'platform' %}{{ m | selling_platform_enum_format }}
+      {%- elif fmt == 'upper' %}{{ m.name }}
+      {%- else %}{{ m | enum }}{% endif -%}
+    </option>
+  {%- endfor %}
+{% endmacro %}
+
+
+{% macro enum_select(label, name, members, selected, fmt='enum', id=none) %}
+  {% set field_id = id or name ~ '_search_select' %}
+  <div class="field">
+    <label class="lab" for="{{ field_id }}">{{ label }}</label>
+    <select class="in" name="{{ name }}" id="{{ field_id }}">
+      {{ enum_options(members, selected, fmt) }}
+    </select>
+  </div>
+{% endmacro %}
+
+
+{% macro text_field(label, name, value, type='text', placeholder='', step=none, required=false, id=none, min=none) %}
+  {% set field_id = id or 'f-' ~ name %}
+  <div class="field">
+    <label class="lab" for="{{ field_id }}">{{ label }}</label>
+    <input class="in" id="{{ field_id }}" type="{{ type }}" name="{{ name }}"
+      {%- if step %} step="{{ step }}"{% endif %}
+      {%- if min is not none %} min="{{ min }}"{% endif %}
+      {%- if required %} required{% endif %}
+      placeholder="{{ placeholder }}" value="{{ value if value is not none else '' }}">
+  </div>
+{% endmacro %}
+
+
+{% macro select_field(label, name, members, selected, fmt='enum', blank=false, required=false) %}
+  <div class="field">
+    <label class="lab" for="f-{{ name }}">{{ label }}</label>
+    <select class="in" id="f-{{ name }}" name="{{ name }}" {%- if required %} required{% endif %}>
+      {{ enum_options(members, selected, fmt, any_label='' if blank else none) }}
+    </select>
+  </div>
+{% endmacro %}
+
+
+{% macro check_field(label, name, checked) %}
+  <label class="check">
+    <input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}>
+    {{ label }}
+  </label>
+{% endmacro %}
+
+
+{% macro range_pair(label, name, form_data, type='number', step=none) %}
+  {% set lo = form_data[name ~ '_min'] if form_data else none %}
+  {% set hi = form_data[name ~ '_max'] if form_data else none %}
+  <fieldset class="field">
+    <legend class="lab">{{ label }}</legend>
+    <div class="range">
+      <input class="in" type="{{ type }}" name="{{ name }}_min" aria-label="{{ label }} minimum"
+        {%- if step %} step="{{ step }}"{% endif %}
+        placeholder="Min" value="{{ lo if lo is not none else '' }}">
+      <span class="range-dash" aria-hidden="true">–</span>
+      <input class="in" type="{{ type }}" name="{{ name }}_max" aria-label="{{ label }} maximum"
+        {%- if step %} step="{{ step }}"{% endif %}
+        placeholder="Max" value="{{ hi if hi is not none else '' }}">
+    </div>
+  </fieldset>
+{% endmacro %}
+
+
+{% macro segmented(label, name, options, selected) %}
+  {# options: list of (value, text); selected is compared as a string #}
+  <fieldset class="field">
+    <legend class="lab">{{ label }}</legend>
+    <div class="seg">
+      {% for value, text in options %}
+        <label>
+          <input type="radio" name="{{ name }}" value="{{ value }}" {% if selected == value %}checked{% endif %}>
+          {{ text }}
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+
+{% macro bool_segmented(label, name, value) %}
+  {% set selected = '' if value is none else ('true' if value else 'false') %}
+  {{ segmented(label, name, [('', 'Any'), ('true', 'Yes'), ('false', 'No')], selected) }}
+{% endmacro %}
+
+
+{% macro pagination(prev_url, next_url) %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if prev_url != 'none' %}
+      <a href="{{ prev_url }}" class="btn">‹ Previous</a>
+    {% else %}
+      <span class="btn disabled">‹ Previous</span>
+    {% endif %}
+    {% if next_url != 'none' %}
+      <a href="{{ next_url }}" class="btn">Next ›</a>
+    {% else %}
+      <span class="btn disabled">Next ›</span>
+    {% endif %}
+  </nav>
+{% endmacro %}
+
+
+{% macro max_rows_form(request, show_limit) %}
+  {# Carries the current query along so changing the row count keeps any search #}
+  <form method="get" class="max-rows">
+    {% for key, value in request.query_params.multi_items() if key not in ('show_limit', 'skip') %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <label class="lab" for="max-rows">Max rows</label>
+    <input class="in" id="max-rows" type="number" name="show_limit" value="{{ show_limit }}"
+      min="1" step="1" onchange="this.form.submit()">
+  </form>
+{% endmacro %}
+
+
+{% macro table_head(columns) %}
+  {# columns: list of (label, group, classes); group shows as a small label above the heading #}
+  <thead>
+    <tr>
+      {% for label, group, cls in columns %}
+        <th scope="col" class="{{ cls }}">
+          <span class="th-group">{{ group if group else '&#8203;' | safe }}</span>{{ label }}
+        </th>
+      {% endfor %}
+    </tr>
+  </thead>
+{% endmacro %}

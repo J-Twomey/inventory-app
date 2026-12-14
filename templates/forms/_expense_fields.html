@@ -1,0 +1,13 @@
+{% import 'macros/ui.html' as ui %}
+{% set f = expense if expense is defined else {} %}
+<section class="card">
+  <h2 class="card-title">Expense</h2>
+  <div class="card-fields-2">
+    {{ ui.text_field('Order item', 'order_item', f.order_item, required=true) }}
+    {{ ui.select_field('Order type', 'order_type', expense_variant_enum, f.order_type) }}
+    {{ ui.text_field('Volume', 'volume', f.volume, type='number', min=1, required=true) }}
+    {{ ui.text_field('Cost ¥', 'cost_jpy', f.cost_jpy, type='number', required=true) }}
+    {{ ui.text_field('Expense date', 'expense_date', f.expense_date, type='date', required=true) }}
+    {{ ui.select_field('Location', 'expense_location', expense_source_enum, f.expense_location) }}
+  </div>
+</section>

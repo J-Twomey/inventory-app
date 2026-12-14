@@ -1,0 +1,12 @@
+{% import 'macros/ui.html' as ui %}
+{% set f = refund if refund is defined else {} %}
+<section class="card">
+  <h2 class="card-title">Refund</h2>
+  <div class="card-fields-2">
+    {{ ui.text_field('Item ID', 'item_id', f.item_id, type='number') }}
+    {{ ui.text_field('Refund date', 'refund_date', f.refund_date, type='date', required=true) }}
+    {{ ui.text_field('Amount (USD)', 'refund_amount_usd', f.refund_amount_usd, type='number', step='any', required=true) }}
+    {{ ui.text_field('USD to JPY rate', 'usd_to_jpy_rate', f.usd_to_jpy_rate, type='number', step='any', required=true) }}
+    {{ ui.select_field('Reason', 'refund_reason', refund_reason_enum, f.refund_reason) }}
+  </div>
+</section>

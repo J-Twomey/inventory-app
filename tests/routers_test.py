@@ -53,6 +53,38 @@ def test_view_items_shows_seeded_item(
     assert 'SMOKE_TEST_ITEM' in response.text
 
 
+def test_view_items_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'show_limit': 1})
+
+    assert '3 items' in response.text
+
+
+def test_view_items_shows_search_result_count(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, name='MATCH'),
+            item_factory.get(idx=2, name='MATCH'),
+            item_factory.get(idx=3, name='OTHER'),
+        ],
+    )
+    db_session.flush()
+
+    response = client.get('/items_view', params={'name': 'MATCH', 'show_limit': 1})
+
+    assert '2 items' in response.text
+
+
 def test_view_items_no_qualifiers_shows_item_without_qualifiers(
     client: TestClient,
     db_session: Session,
@@ -646,7 +678,7 @@ ADD_REFUND_FORM_DATA = {
 def test_show_add_refund_form(client: TestClient) -> None:
     response = client.get('/add_refund')
     assert response.status_code == 200
-    assert 'Add New Refund' in response.text
+    assert '<h1>Add refund</h1>' in response.text
 
 
 def test_submit_add_refund_form_redirects_to_root(client: TestClient) -> None:
@@ -961,7 +993,7 @@ ADD_REMUNERATION_FORM_DATA = {
 def test_show_add_remuneration_form(client: TestClient) -> None:
     response = client.get('/add_remuneration')
     assert response.status_code == 200
-    assert 'Add New Remuneration' in response.text
+    assert '<h1>Add remuneration</h1>' in response.text
 
 
 def test_add_remuneration_form_field_names_match_schema(client: TestClient) -> None:
@@ -1273,7 +1305,7 @@ ADD_EXPENSE_FORM_DATA = {
 def test_show_add_expense_form(client: TestClient) -> None:
     response = client.get('/add_expense')
     assert response.status_code == 200
-    assert 'Add New Expense' in response.text
+    assert '<h1>Add expense</h1>' in response.text
 
 
 def test_add_expense_form_field_names_match_schema(client: TestClient) -> None:
