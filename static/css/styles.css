@@ -772,6 +772,10 @@ select.in {
   text-align: center;
 }
 
+.data-table .left {
+  text-align: left;
+}
+
 .data-table .wrap {
   white-space: normal;
   min-width: 160px;
@@ -895,8 +899,10 @@ select.in {
   font-size: 11px;
 }
 
+/* ID cells in compact tables (items table, grading records) */
 .compact .col-id {
   font-size: 12px;
+  font-weight: 700;
 }
 
 .sticky-cols.compact .col-id {
@@ -919,16 +925,35 @@ select.in {
   white-space: nowrap;
 }
 
+/* Shared widths for truncated item columns; the w-* classes go on the column headers */
+.compact {
+  --w-name: 140px;
+  --w-set: 140px;
+  --w-lang: 64px;
+}
+
 .trunc-name {
-  max-width: 140px;
+  max-width: var(--w-name);
 }
 
 .trunc-set {
-  max-width: 110px;
+  max-width: var(--w-set);
 }
 
 .trunc-lang {
-  max-width: 64px;
+  max-width: var(--w-lang);
+}
+
+.compact .w-name {
+  width: calc(var(--w-name) + 14px);
+}
+
+.compact .w-set {
+  width: calc(var(--w-set) + 14px);
+}
+
+.compact .w-lang {
+  width: calc(var(--w-lang) + 14px);
 }
 
 .grade-circle {
@@ -1117,18 +1142,6 @@ select.in {
 
 .intent-tbd {
   border-style: dotted;
-}
-
-.grade-psa {
-  background: #FFB3AB;
-}
-
-.grade-cgc {
-  background: #9FEDED;
-}
-
-.grade-bgs {
-  background: #E0D49E;
 }
 
 .net {

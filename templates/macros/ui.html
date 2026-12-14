@@ -28,17 +28,6 @@
 {% endmacro %}
 
 
-{% macro grade_chip(company, grade) %}
-  {%- if grade is not none -%}
-    <span class="chip grade-{{ company.name | lower }}">
-      {{- company | grading_company_enum_format }} {{ grade | int if grade == grade | int else grade -}}
-    </span>
-  {%- else -%}
-    <span class="muted">Raw</span>
-  {%- endif -%}
-{% endmacro %}
-
-
 {% macro grade_circle(company, grade) %}
   {%- if grade is not none -%}
     <span class="grade-circle grade-circle-{{ company.name | lower }}" title="{{ company | grading_company_enum_format }} {{ grade }}">
@@ -47,6 +36,34 @@
   {%- else -%}
     {{ dash() }}
   {%- endif -%}
+{% endmacro %}
+
+
+{# Truncated text cell content; kind is name, set or lang (widths in .trunc-*) #}
+{% macro trunc(value, kind) %}
+  {%- if value -%}
+    <span class="trunc trunc-{{ kind }}" title="{{ value }}">{{ value }}</span>
+  {%- else -%}
+    {{ dash() }}
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro edit_button(url, label) %}
+  <a href="{{ url }}" class="btn-circle" title="Edit" aria-label="{{ label }}">E</a>
+{% endmacro %}
+
+
+{% macro info_button(item_id) %}
+  <button type="button" class="btn-circle btn-circle-info details-btn" data-item-id="{{ item_id }}"
+    aria-expanded="false" title="Info" aria-label="Info for item {{ item_id }}">I</button>
+{% endmacro %}
+
+
+{# message ends up inside a JS string, so pass line breaks as a literal backslash-n #}
+{% macro delete_button(url, message, label) %}
+  <a href="{{ url }}" class="btn-circle btn-circle-danger" title="Delete" aria-label="{{ label }}"
+    onclick="return confirm('{{ message }}')">D</a>
 {% endmacro %}
 
 
