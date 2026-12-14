@@ -147,7 +147,7 @@ body {
 main {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 28px 24px 56px;
+  padding: 28px 16px 56px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -865,6 +865,143 @@ select.in {
   text-align: center;
 }
 
+/* Items table: tighter cells so every column fits without sideways scrolling */
+.data-table.compact {
+  font-size: 13px;
+}
+
+.data-table.compact th,
+.data-table.compact td {
+  padding: 6px 7px;
+}
+
+.data-table.compact thead th {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.compact .chip {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+.compact .net {
+  padding: 1px 5px;
+}
+
+.compact .btn-sm {
+  min-height: 28px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.compact .col-id {
+  font-size: 12px;
+}
+
+.sticky-cols.compact .col-id {
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+}
+
+.sticky-cols.compact .col-name {
+  left: 56px;
+  min-width: 0;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.trunc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trunc-name {
+  max-width: 140px;
+}
+
+.trunc-set {
+  max-width: 110px;
+}
+
+.trunc-lang {
+  max-width: 64px;
+}
+
+.grade-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: var(--line-thin);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.grade-circle-psa {
+  background: #D62A22;
+}
+
+.grade-circle-cgc {
+  background: #2F6FD6;
+}
+
+.grade-circle-bgs {
+  background: #D4A72C;
+  color: var(--ink);
+}
+
+.btn-circle {
+  display: inline-flex;
+  font-family: inherit;
+  color: var(--ink);
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: var(--line-thin);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-circle:hover,
+.btn-circle.active {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.btn-circle-info {
+  color: #7A3FC4;
+  border-color: #7A3FC4;
+}
+
+.btn-circle-info:hover,
+.btn-circle-info.active {
+  background: #7A3FC4;
+  color: #fff;
+}
+
+.btn-circle-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-circle-danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
 /* Inline-editable cells (submissions summary) */
 .data-table td.editable {
   cursor: pointer;
@@ -955,6 +1092,30 @@ select.in {
 
 .status-order {
   background: #E3D4FF;
+  border-style: dotted;
+}
+
+.intent-keep {
+  background: #D9C8FF;
+}
+
+.intent-sell {
+  background: #B8F2B0;
+}
+
+.intent-grade {
+  background: #FFD48E;
+}
+
+.intent-crack {
+  background: #FFB3AB;
+}
+
+.intent-resub {
+  background: #9FEDED;
+}
+
+.intent-tbd {
   border-style: dotted;
 }
 

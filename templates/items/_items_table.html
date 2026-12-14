@@ -1,47 +1,37 @@
 {% import 'macros/ui.html' as ui %}
 {% set columns = [
-  ('ID', '', 'col-id'), ('Name', '', 'col-name'), ('Set', '', ''), ('Type', '', ''),
-  ('Lang', '', ''), ('Grade', '', ''), ('Intent', '', ''),
-  ('Date', 'Purchase', 'grp-alt'), ('Price', 'Purchase', 'grp-alt num'),
-  ('Grading', 'Purchase', 'grp-alt num'), ('Total cost', 'Purchase', 'grp-alt num'),
-  ('Status', '', ''),
+  ('ID', '', 'col-id'), ('Name', '', 'col-name'), ('Set', '', ''),
+  ('Lang', '', ''), ('Grade', '', 'center'), ('Intent', '', 'center'),
+  ('Date', 'Purchase', 'grp-alt'), ('Total cost', 'Purchase', 'grp-alt num'),
+  ('Status', '', 'center'),
 ] %}
 {% if not selection_mode %}
   {% set columns = columns + [
-    ('Price', 'Listing', 'num'), ('Date', 'Listing', ''),
-    ('Total', 'Sale', 'grp-alt num'), ('Date', 'Sale', 'grp-alt'), ('Fees', 'Sale', 'grp-alt num'),
-    ('Return', 'Sale', 'grp-alt num'), ('Return ¥', 'Sale', 'grp-alt num'),
+    ('Total', 'Sale', 'grp-alt num'), ('Date', 'Sale', 'grp-alt'), ('Return ¥', 'Sale', 'grp-alt num'),
     ('Net ¥', 'Profit', 'num'), ('Net %', 'Profit', 'num'),
   ] %}
 {% endif %}
 {% set columns = columns + [('Actions', '', '')] %}
 
 <div class="table-scroll">
-  <table class="data-table sticky-cols">
+  <table class="data-table sticky-cols compact">
     {{ ui.table_head(columns) }}
     <tbody>
       {% for item in items %}
         {% set cur = item.sale_currency %}
         <tr>
           <th scope="row" class="col-id">#{{ item.id }}</th>
-          <td class="col-name strong">{{ item.name }}</td>
-          <td>{{ item.set_name }}</td>
-          <td>{{ item.category | enum }}</td>
-          <td>{{ item.language | enum }}</td>
-          <td>{{ ui.grade_chip(item.grading_company, item.grade) }}</td>
-          <td>{{ item.intent | enum }}</td>
-          <td>{{ item.purchase_date }}</td>
-          <td class="num">{{ item.purchase_price | yen }}</td>
-          <td class="num">{{ ui.dash() if not item.total_grading_fees else item.total_grading_fees | yen }}</td>
+          <td class="col-name strong"><span class="trunc trunc-name" title="{{ item.name }}">{{ item.name }}</span></td>
+          <td><span class="trunc trunc-set" title="{{ item.set_name }}">{{ item.set_name }}</span></td>
+          <td><span class="trunc trunc-lang" title="{{ item.language | enum }}">{{ item.language | enum }}</span></td>
+          <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
+          <td class="center">{{ ui.intent_chip(item.intent) }}</td>
+          <td>{{ ui.short_date(item.purchase_date) }}</td>
           <td class="num">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
-          <td>{{ ui.status_chip(item.status) }}</td>
+          <td class="center">{{ ui.status_chip(item.status) }}</td>
           {% if not selection_mode %}
-            <td class="num">{{ ui.dash() if item.list_price is none else item.list_price | sale_amount(cur) }}</td>
-            <td>{{ ui.dash() if item.list_date is none else item.list_date }}</td>
             <td class="num">{{ ui.dash() if item.sale_total is none else item.sale_total | sale_amount(cur) }}</td>
-            <td>{{ ui.dash() if item.sale_date is none else item.sale_date }}</td>
-            <td class="num">{{ ui.dash() if item.total_fees is none else item.total_fees | sale_amount(cur) }}</td>
-            <td class="num">{{ ui.dash() if item.sale_return is none else item.sale_return | sale_amount(cur) }}</td>
+            <td>{{ ui.short_date(item.sale_date) }}</td>
             <td class="num">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
             <td class="num">{{ ui.net_chip(item.net_jpy, item.net_jpy | yen) }}</td>
             <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | percent) }}</td>
@@ -51,13 +41,13 @@
               {% if selection_mode %}
                 <button type="button" class="btn btn-sm btn-primary select-item" data-item-id="{{ item.id }}">Select</button>
               {% else %}
-                <a href="/edit/{{ item.id }}" class="btn btn-sm">Edit</a>
+                <a href="/edit/{{ item.id }}" class="btn-circle" title="Edit" aria-label="Edit item {{ item.id }}">E</a>
               {% endif %}
-              <button type="button" class="btn btn-sm details-btn" data-item-id="{{ item.id }}" aria-expanded="false">Details</button>
+              <button type="button" class="btn-circle btn-circle-info details-btn" data-item-id="{{ item.id }}" aria-expanded="false" title="Info" aria-label="Info for item {{ item.id }}">I</button>
               {% if not selection_mode %}
-                <a href="/delete/{{ item.id }}" class="btn btn-sm btn-danger"
+                <a href="/delete/{{ item.id }}" class="btn-circle btn-circle-danger" title="Delete"
                   onclick="return confirm('Are you sure you want to delete this item?')"
-                  aria-label="Delete item {{ item.id }}">×</a>
+                  aria-label="Delete item {{ item.id }}">D</a>
               {% endif %}
             </div>
           </td>
@@ -66,6 +56,13 @@
           <td colspan="{{ columns | length }}">
             <div class="details-inner">
               {% set details = [
+                ('Type', item.category | enum),
+                ('Purchase price', item.purchase_price | yen),
+                ('Grading fees', item.total_grading_fees | yen),
+                ('List price', item.list_price | sale_amount(cur) if item.list_price is not none else none),
+                ('List date', item.list_date),
+                ('Sale fees', item.total_fees | sale_amount(cur) if item.total_fees is not none else none),
+                ('Return', item.sale_return | sale_amount(cur) if item.sale_return is not none else none),
                 ('Audit item', 'Yes' if item.audit_target else 'No'),
                 ('Import fee', item.import_fee | yen),
                 ('List type', item.list_type | enum),

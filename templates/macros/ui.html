@@ -10,6 +10,24 @@
 {% endmacro %}
 
 
+{% macro intent_chip(intent) %}
+  {%- if intent is not none -%}
+    <span class="chip intent-{{ intent.name | lower }}">{{ intent | enum }}</span>
+  {%- else -%}
+    {{ dash() }}
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro short_date(value) %}
+  {%- if value is not none -%}
+    <span title="{{ value }}">{{ value.strftime('%y-%m-%d') }}</span>
+  {%- else -%}
+    {{ dash() }}
+  {%- endif -%}
+{% endmacro %}
+
+
 {% macro grade_chip(company, grade) %}
   {%- if grade is not none -%}
     <span class="chip grade-{{ company.name | lower }}">
@@ -17,6 +35,17 @@
     </span>
   {%- else -%}
     <span class="muted">Raw</span>
+  {%- endif -%}
+{% endmacro %}
+
+
+{% macro grade_circle(company, grade) %}
+  {%- if grade is not none -%}
+    <span class="grade-circle grade-circle-{{ company.name | lower }}" title="{{ company | grading_company_enum_format }} {{ grade }}">
+      {{- grade | int if grade == grade | int else grade -}}
+    </span>
+  {%- else -%}
+    {{ dash() }}
   {%- endif -%}
 {% endmacro %}
 
