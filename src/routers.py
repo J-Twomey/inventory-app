@@ -299,6 +299,7 @@ def view_submissions_summary(
         'submissions_summary_view.html',
         {
             'submission_summaries': submissions,
+            'num_results': num_results,
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,
@@ -375,6 +376,7 @@ def view_grading_records(
         'grading_records_view.html',
         {
             'records': grading_records,
+            'num_results': num_results,
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,

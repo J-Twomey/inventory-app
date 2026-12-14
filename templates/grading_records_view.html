@@ -10,6 +10,7 @@
 
 {% block content %}
   <div class="filter-bar">
+    <span class="result-count">{{ num_results }} record{{ '' if num_results == 1 else 's' }}</span>
     {{ ui.max_rows_form(request, show_limit) }}
   </div>
 

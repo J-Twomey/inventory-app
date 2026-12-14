@@ -1708,6 +1708,38 @@ def test_view_grading_records_resub_delete_prompt_says_grade_removed(
     ) in response.text
 
 
+def test_view_grading_records_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2, 3],
+        submission_ids=[1, 2, 3],
+        submission_numbers=[1, 2, 3],
+        is_cracked_flags=[True, True, False],
+    )
+
+    response = client.get('/grading_records_view', params={'show_limit': 1})
+
+    assert '3 records' in response.text
+
+
+def test_view_submissions_summary_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2, 3],
+        submission_ids=[1, 2, 3],
+        submission_numbers=[1, 2, 3],
+        is_cracked_flags=[True, True, False],
+    )
+
+    response = client.get('/submissions_summary_view', params={'show_limit': 1})
+
+    assert '3 submissions' in response.text
+
+
 def test_add_item_form_field_names_match_schema(client: TestClient) -> None:
     response = client.get('/add_item')
     assert form_field_names(response.text) <= set(schemas.ItemCreate.model_fields)
