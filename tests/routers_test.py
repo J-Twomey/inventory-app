@@ -1883,3 +1883,21 @@ def test_view_items_shows_jpy_sale_in_yen(
 )
 def test_format_net_percent(value: float | None, expected: str) -> None:
     assert routers.format_net_percent(value) == expected
+
+
+@pytest.mark.parametrize(
+    ('language', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(item_enums.Language.ENGLISH, '🇬🇧', id='english'),
+        pytest.param(item_enums.Language.CHINESE_TRADITIONAL, '🇹🇼', id='chinese_traditional'),
+        pytest.param(item_enums.Language.SPANISH, '🇪🇸', id='spanish'),
+        pytest.param(item_enums.Language.LATIN_AMERICAN, '🇲🇽', id='latin_american'),
+    ],
+)
+def test_format_language_flag(language: item_enums.Language | None, expected: str) -> None:
+    assert routers.format_language_flag(language) == expected
+
+
+def test_language_flags_covers_every_language() -> None:
+    assert set(routers.LANGUAGE_FLAGS) == set(item_enums.Language)

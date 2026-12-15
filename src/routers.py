@@ -949,6 +949,32 @@ def format_net_percent(value: float | None) -> str:
     return f'{clamped:.1f}%'
 
 
+LANGUAGE_FLAGS = {
+    Language.JAPANESE: '🇯🇵',
+    Language.ENGLISH: '🇬🇧',
+    Language.FRENCH: '🇫🇷',
+    Language.GERMAN: '🇩🇪',
+    Language.SPANISH: '🇪🇸',
+    Language.ITALIAN: '🇮🇹',
+    Language.DUTCH: '🇳🇱',
+    Language.PORTUGUESE: '🇵🇹',
+    Language.POLISH: '🇵🇱',
+    Language.RUSSIAN: '🇷🇺',
+    Language.LATIN_AMERICAN: '🇲🇽',
+    Language.CHINESE_SIMPLIFIED: '🇨🇳',
+    Language.CHINESE_TRADITIONAL: '🇹🇼',
+    Language.KOREAN: '🇰🇷',
+    Language.THAI: '🇹🇭',
+    Language.INDONESIAN: '🇮🇩',
+}
+
+
+def format_language_flag(language: Language | None) -> str:
+    if language is None:
+        return ''
+    return LANGUAGE_FLAGS[language]
+
+
 def format_enum(e: E) -> str:
     return e.name.title().replace('_', ' ') if e else ''
 
@@ -971,5 +997,6 @@ templates.env.filters['decimal_yen'] = format_yen_with_decimal
 templates.env.filters['percent'] = format_percent
 templates.env.filters['net_percent'] = format_net_percent
 templates.env.filters['enum'] = format_enum
+templates.env.filters['language_flag'] = format_language_flag
 templates.env.filters['grading_company_enum_format'] = format_grading_company_enum
 templates.env.filters['selling_platform_enum_format'] = format_selling_platform_enum

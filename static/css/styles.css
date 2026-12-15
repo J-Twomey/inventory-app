@@ -946,7 +946,6 @@ select.in {
 .compact {
   --w-name: 132px;
   --w-set: 132px;
-  --w-lang: 60px;
 }
 
 .trunc-name {
@@ -955,10 +954,6 @@ select.in {
 
 .trunc-set {
   max-width: var(--w-set);
-}
-
-.trunc-lang {
-  max-width: var(--w-lang);
 }
 
 .compact .w-name {
@@ -970,7 +965,12 @@ select.in {
 }
 
 .compact .w-lang {
-  width: calc(var(--w-lang) + 10px);
+  width: 46px;
+}
+
+.lang-flag {
+  font-size: 24px;
+  line-height: 1;
 }
 
 /* ¥9,999,999 */

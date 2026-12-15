@@ -39,7 +39,16 @@
 {% endmacro %}
 
 
-{# Truncated text cell content; kind is name, set or lang (widths in .trunc-*) #}
+{% macro lang_flag(language) %}
+  {%- if language is not none -%}
+    <span class="lang-flag" title="{{ language | enum }}">{{ language | language_flag }}</span>
+  {%- else -%}
+    {{ dash() }}
+  {%- endif -%}
+{% endmacro %}
+
+
+{# Truncated text cell content; kind is name or set (widths in .trunc-*) #}
 {% macro trunc(value, kind) %}
   {%- if value -%}
     <span class="trunc trunc-{{ kind }}" title="{{ value }}">{{ value }}</span>

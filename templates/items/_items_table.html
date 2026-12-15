@@ -1,7 +1,7 @@
 {% import 'macros/ui.html' as ui %}
 {% set columns = [
   ('ID', '', 'col-id'), ('Name', '', 'col-name w-name'), ('Set', '', 'w-set'),
-  ('Lang', '', 'w-lang'), ('Grade', '', 'center w-grade'), ('Intent', '', 'center w-intent'),
+  ('Lang', '', 'center w-lang'), ('Grade', '', 'center w-grade'), ('Intent', '', 'center w-intent'),
   ('Date', 'Purchase', 'grp-alt date w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
   ('G fee', 'Purchase', 'grp-alt num w-yen'), ('T cost', 'Purchase', 'grp-alt num w-yen'),
   ('Status', '', 'center w-status'),
@@ -25,7 +25,7 @@
           <th scope="row" class="col-id">#{{ item.id }}</th>
           <td class="col-name strong">{{ ui.trunc(item.name, 'name') }}</td>
           <td>{{ ui.trunc(item.set_name, 'set') }}</td>
-          <td>{{ ui.trunc(item.language | enum, 'lang') }}</td>
+          <td class="center">{{ ui.lang_flag(item.language) }}</td>
           <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
           <td class="center">{{ ui.intent_chip(item.intent) }}</td>
           <td class="date">{{ ui.short_date(item.purchase_date) }}</td>

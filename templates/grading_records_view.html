@@ -17,7 +17,7 @@
 
     {% set columns = [
       ('Sub #', '', 'center w-sub'), ('Item ID', '', 'col-id w-id'), ('Item', '', 'w-name'),
-      ('Set', '', 'w-set'), ('Lang', '', 'w-lang'), ('Cert', 'Grading', 'grp-alt left w-cert'),
+      ('Set', '', 'w-set'), ('Lang', '', 'center w-lang'), ('Cert', 'Grading', 'grp-alt left w-cert'),
       ('Grade', 'Grading', 'grp-alt center w-grade-grouped'), ('Item cost', 'Cost', 'num w-yen'),
       ('Grading fee', 'Cost', 'num w-grading-fee'), ('Total', 'Cost', 'num w-yen'),
       ('Received', 'Result', 'grp-alt num w-yen'), ('Net', 'Result', 'grp-alt num w-net'),
@@ -40,7 +40,7 @@
               <td class="col-id">#{{ record.item_id }}</td>
               <td class="strong">{{ ui.trunc(item.name, 'name') }}</td>
               <td>{{ ui.trunc(item.set_name, 'set') }}</td>
-              <td>{{ ui.trunc(item.language | enum, 'lang') }}</td>
+              <td class="center">{{ ui.lang_flag(item.language) }}</td>
               <td class="left">{{ record.cert if record.cert is not none else ui.dash() }}</td>
               <td class="center">{{ ui.grade_circle(record.submission_company, record.grade) }}</td>
               <td class="num">{{ cost | yen }}</td>
