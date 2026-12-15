@@ -938,7 +938,7 @@ def format_yen_with_decimal(value: float | None) -> str:
 def format_percent(value: float | None) -> str:
     if value is None:
         return ''
-    return f'{value:,.2f}%'
+    return f'{value:,.1f}%'
 
 
 def format_net_percent(value: float | None) -> str:

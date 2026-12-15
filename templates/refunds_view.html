@@ -15,19 +15,20 @@
     </div>
 
     {% set columns = [
-      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', 'date'), ('Reason', '', ''),
-      ('USD', 'Refund', 'grp-alt num'), ('JPY', 'Refund', 'grp-alt num'), ('Actions', '', ''),
+      ('Item ID', '', 'num w-id'), ('Item', '', 'w-name'), ('Date', '', 'date w-date'),
+      ('Reason', '', 'w-refund-reason'), ('USD', 'Refund', 'grp-alt num w-usd'),
+      ('JPY', 'Refund', 'grp-alt num w-yen'), ('Actions', '', 'w-actions-text'),
     ] %}
 
     <div class="table-scroll">
-      <table class="data-table">
+      <table class="data-table compact fixed-cols">
         {{ ui.table_head(columns) }}
         <tbody>
           {% for refund in refunds %}
             <tr>
               <td class="num">{{ '#' ~ refund.item_id if refund.item_id is not none else ui.dash() }}</td>
               <td class="strong">{{ refund.item.name if refund.item is not none else ui.dash() }}</td>
-              <td class="date">{{ refund.refund_date }}</td>
+              <td class="date">{{ ui.date(refund.refund_date) }}</td>
               <td>{{ refund.refund_reason | enum }}</td>
               <td class="num">{{ refund.refund_amount_usd | dollar }}</td>
               <td class="num">{{ refund.refund_amount_jpy | yen }}</td>

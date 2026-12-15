@@ -221,12 +221,17 @@
 
 
 {% macro table_head(columns) %}
-  {# columns: list of (label, group, classes); group shows as a small label above the heading #}
+  {# columns: list of (label, group, classes); group shows as a small label above the heading.
+     A label given as a list of lines takes the group's place, so it should have no group. #}
   <thead>
     <tr>
       {% for label, group, cls in columns %}
         <th scope="col" class="{{ cls }}">
-          <span class="th-group">{{ group if group else '&#8203;' | safe }}</span>{{ label }}
+          {%- if label is string -%}
+            <span class="th-group">{{ group if group else '&#8203;' | safe }}</span>{{ label }}
+          {%- else -%}
+            {%- for line in label -%}{{ line }}{% if not loop.last %}<br>{% endif %}{%- endfor -%}
+          {%- endif -%}
         </th>
       {% endfor %}
     </tr>

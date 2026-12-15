@@ -12,7 +12,7 @@
     <td class="item-type"></td>
     <td class="item-language"></td>
     <td class="item-intent"></td>
-    <td class="item-purchase-date"></td>
+    <td class="item-purchase-date date"></td>
     <td class="item-purchase-price num"></td>
     <td class="item-status"></td>
     <td class="item-qualifiers wrap"></td>
@@ -57,31 +57,33 @@
       </div>
     </section>
 
-    <div class="table-scroll">
-      <table id="submissions-table" class="data-table">
-        <thead>
-          <tr>
-            <th scope="col" class="search-col"><span class="sr-only">Search</span></th>
-            <th scope="col">Item ID</th>
-            <th scope="col">Name</th>
-            <th scope="col">Set</th>
-            <th scope="col">Type</th>
-            <th scope="col">Language</th>
-            <th scope="col">Intent</th>
-            <th scope="col">Purchase date</th>
-            <th scope="col" class="num">Purchase price</th>
-            <th scope="col">Status</th>
-            <th scope="col">Qualifiers</th>
-            <th scope="col">Details</th>
-            <th scope="col" class="functions-col"><span class="sr-only">Row actions</span></th>
-          </tr>
-        </thead>
-        <tbody id="submissions-tbody">
-          {% for item_id in item_ids or [''] %}
-            {{ item_row(item_id) }}
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="fit-column">
+      <div class="table-scroll">
+        <table id="submissions-table" class="data-table compact fixed-cols">
+          <thead>
+            <tr>
+              <th scope="col" class="search-col w-select-button"><span class="sr-only">Search</span></th>
+              <th scope="col" class="w-item-id-input">Item ID</th>
+              <th scope="col" class="w-name">Name</th>
+              <th scope="col" class="w-set">Set</th>
+              <th scope="col" class="w-category">Type</th>
+              <th scope="col" class="w-language">Language</th>
+              <th scope="col" class="w-intent">Intent</th>
+              <th scope="col" class="date w-date"><span class="th-group">Purchase</span>Date</th>
+              <th scope="col" class="num w-yen"><span class="th-group">Purchase</span>Price</th>
+              <th scope="col" class="w-status">Status</th>
+              <th scope="col" class="w-qualifiers">Qualifiers</th>
+              <th scope="col" class="w-details">Details</th>
+              <th scope="col" class="functions-col w-actions-text"><span class="sr-only">Row actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="submissions-tbody">
+            {% for item_id in item_ids or [''] %}
+              {{ item_row(item_id) }}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="form-actions">

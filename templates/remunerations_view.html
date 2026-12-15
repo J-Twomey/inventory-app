@@ -15,19 +15,20 @@
     </div>
 
     {% set columns = [
-      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', 'date'), ('Source', '', ''),
-      ('Amount ¥', '', 'num'), ('Actions', '', ''),
+      ('Item ID', '', 'num w-id'), ('Item', '', 'w-name'), ('Date', '', 'date w-date'),
+      ('Source', '', 'w-remuneration-source'), ('Amount ¥', '', 'num w-yen'),
+      ('Actions', '', 'w-actions-text'),
     ] %}
 
     <div class="table-scroll">
-      <table class="data-table">
+      <table class="data-table compact fixed-cols">
         {{ ui.table_head(columns) }}
         <tbody>
           {% for remuneration in remunerations %}
             <tr>
               <td class="num">{{ '#' ~ remuneration.item_id if remuneration.item_id is not none else ui.dash() }}</td>
               <td class="strong">{{ remuneration.item.name if remuneration.item is not none else ui.dash() }}</td>
-              <td class="date">{{ remuneration.remuneration_date }}</td>
+              <td class="date">{{ ui.date(remuneration.remuneration_date) }}</td>
               <td>{{ remuneration.remuneration_source | enum }}</td>
               <td class="num">{{ remuneration.remuneration_amount_jpy | yen }}</td>
               <td>

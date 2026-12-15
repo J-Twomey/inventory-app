@@ -1908,6 +1908,19 @@ def test_format_net_percent(value: float | None, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ('value', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(33.333, '33.3%', id='rounds_to_one_decimal'),
+        pytest.param(66.67, '66.7%', id='rounds_up'),
+        pytest.param(100.0, '100.0%', id='whole_number_keeps_decimal'),
+    ],
+)
+def test_format_percent(value: float | None, expected: str) -> None:
+    assert routers.format_percent(value) == expected
+
+
+@pytest.mark.parametrize(
     ('language', 'expected'),
     [
         pytest.param(None, '', id='none'),

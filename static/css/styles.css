@@ -1045,8 +1045,13 @@ select.in {
 }
 
 /* 2000-00-00, the widest YYYY-MM-DD in Archivo */
-.fixed-cols .w-date {
+.compact .w-date {
   width: 82px;
+}
+
+/* A bold date is wider than w-date allows */
+.compact .w-wide-date {
+  width: 90px;
 }
 
 .fixed-cols .w-status {
@@ -1065,6 +1070,97 @@ select.in {
 
 .fixed-cols .w-actions-3 {
   width: 94px;
+}
+
+/* PSA, CGC or BGS */
+.fixed-cols .w-company {
+  width: 48px;
+}
+
+/* The 'Closed' heading */
+.fixed-cols .w-count {
+  width: 62px;
+}
+
+/* 100.0% */
+.fixed-cols .w-percent {
+  width: 68px;
+}
+
+/* Submission totals run larger than a single item's, so a little wider than w-yen */
+.fixed-cols .w-total-return {
+  width: 96px;
+}
+
+/* Submission profit chips run larger than a single item's, so a little wider than w-net */
+.fixed-cols .w-profit {
+  width: 108px;
+}
+
+/* $9,999.99 */
+.fixed-cols .w-usd {
+  width: 80px;
+}
+
+.fixed-cols .w-refund-reason {
+  width: 72px;
+}
+
+.fixed-cols .w-remuneration-source {
+  width: 90px;
+}
+
+.fixed-cols .w-order-item {
+  width: 200px;
+}
+
+.fixed-cols .w-expense-type {
+  width: 100px;
+}
+
+.fixed-cols .w-volume {
+  width: 64px;
+}
+
+.fixed-cols .w-expense-location {
+  width: 104px;
+}
+
+/* Edit and delete text buttons */
+.fixed-cols .w-actions-text {
+  width: 80px;
+}
+
+.fixed-cols .w-select-button {
+  width: 64px;
+}
+
+.fixed-cols .w-item-id-input {
+  width: 100px;
+}
+
+.fixed-cols .w-category {
+  width: 56px;
+}
+
+/* Chinese Simplified */
+.fixed-cols .w-language {
+  width: 120px;
+}
+
+.fixed-cols .w-qualifiers {
+  width: 180px;
+}
+
+.fixed-cols .w-details {
+  width: 200px;
+}
+
+/* An inline editor is wider than its fixed-width cell, so let it spill over the next cell */
+.fixed-cols td.editable:has(.inline-input) {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
 }
 
 .grade-circle {
@@ -1198,7 +1294,7 @@ select.in {
 }
 
 .data-table .item-id-input {
-  width: 110px;
+  width: 100%;
   min-height: 34px;
 }
 

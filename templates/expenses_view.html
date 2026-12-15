@@ -15,17 +15,18 @@
     </div>
 
     {% set columns = [
-      ('Date', '', 'date'), ('Order item', '', ''), ('Type', '', ''), ('Volume', '', 'num'),
-      ('Location', '', ''), ('Cost ¥', '', 'num'), ('Actions', '', ''),
+      ('Date', '', 'date w-date'), ('Order item', '', 'w-order-item'), ('Type', '', 'w-expense-type'),
+      ('Volume', '', 'num w-volume'), ('Location', '', 'w-expense-location'),
+      ('Cost ¥', '', 'num w-yen'), ('Actions', '', 'w-actions-text'),
     ] %}
 
     <div class="table-scroll">
-      <table class="data-table">
+      <table class="data-table compact fixed-cols">
         {{ ui.table_head(columns) }}
         <tbody>
           {% for expense in expenses %}
             <tr>
-              <td class="date">{{ expense.expense_date }}</td>
+              <td class="date">{{ ui.date(expense.expense_date) }}</td>
               <td class="strong">{{ expense.order_item }}</td>
               <td>{{ expense.order_type | enum }}</td>
               <td class="num">{{ expense.volume }}</td>
