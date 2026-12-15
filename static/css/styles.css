@@ -970,6 +970,8 @@ select.in {
 .name-sprite {
   flex: none;
   height: 26px;
+  max-width: 34px;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 

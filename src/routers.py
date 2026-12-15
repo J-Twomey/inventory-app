@@ -95,6 +95,7 @@ from .schemas import (
     RemunerationUpdate,
     SubmissionCreate,
 )
+from .sprites import find_pokemon
 
 templates = Jinja2Templates(directory='templates')
 templates.env.globals['DEV_MODE'] = os.getenv('DEV_MODE') == '1'
@@ -1000,3 +1001,4 @@ templates.env.filters['enum'] = format_enum
 templates.env.filters['language_flag'] = format_language_flag
 templates.env.filters['grading_company_enum_format'] = format_grading_company_enum
 templates.env.filters['selling_platform_enum_format'] = format_selling_platform_enum
+templates.env.filters['pokemon_sprite'] = find_pokemon

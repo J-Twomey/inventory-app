@@ -38,7 +38,7 @@
             <tr class="{{ row_state }}{{ ' sub-end' if sub_end }}">
               <td class="center strong">{{ record.submission_number }}</td>
               <td class="col-id">#{{ record.item_id }}</td>
-              <td class="strong">{{ ui.trunc(item.name, 'name') }}</td>
+              <td class="strong">{{ ui.item_name(item.name) }}</td>
               <td>{{ ui.trunc(item.set_name, 'set') }}</td>
               <td class="center">{{ ui.lang_flag(item.language) }}</td>
               <td class="left">{{ record.cert if record.cert is not none else ui.dash() }}</td>

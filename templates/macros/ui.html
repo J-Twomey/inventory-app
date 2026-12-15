@@ -49,10 +49,11 @@
 
 
 {% macro item_name(name) %}
-  {%- if name and 'delibird' in name | lower -%}
+  {%- set sprite = name | pokemon_sprite -%}
+  {%- if sprite -%}
     <span class="name-with-sprite">
       {{- trunc(name, 'name') -}}
-      <img class="name-sprite" src="/static/img/sprites/delibird.png" alt="">
+      <img class="name-sprite" src="/static/img/sprites/{{ sprite }}.png" alt="" loading="lazy">
     </span>
   {%- else -%}
     {{ trunc(name, 'name') }}

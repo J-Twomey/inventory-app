@@ -1724,6 +1724,22 @@ def test_view_grading_records_shows_total_count_beyond_show_limit(
     assert '3 records' in response.text
 
 
+def test_view_grading_records_shows_pokemon_sprite(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        name="Blaine's Moltres",
+        grading_record_ids=[1],
+        submission_ids=[1],
+        submission_numbers=[1],
+    )
+
+    response = client.get('/grading_records_view')
+
+    assert '/static/img/sprites/moltres.png' in response.text
+
+
 def test_view_submissions_summary_shows_total_count_beyond_show_limit(
     client: TestClient,
     item_with_submissions_factory: Callable[..., Item],
@@ -1869,25 +1885,44 @@ def test_view_items_shows_jpy_sale_in_yen(
 
 
 @pytest.mark.parametrize(
-    ('name', 'shows_sprite'),
+    ('name', 'sprite'),
     [
-        pytest.param('Delibird', True, id='exact_name'),
-        pytest.param('Holiday DELIBIRD Promo', True, id='within_name_any_case'),
-        pytest.param('Pikachu', False, id='other_name'),
+        pytest.param('Delibird', 'delibird', id='single_pokemon'),
+        pytest.param("Blaine's Moltres", 'moltres', id='trainer_owned_pokemon'),
     ],
 )
-def test_view_items_shows_delibird_sprite_for_delibird_names(
+def test_view_items_shows_pokemon_sprite(
     client: TestClient,
     db_session: Session,
     item_factory: ItemFactory,
     name: str,
-    shows_sprite: bool,
+    sprite: str,
 ) -> None:
     db_session.add(item_factory.get(name=name))
     db_session.flush()
 
     response = client.get('/items_view')
-    assert ('/static/img/sprites/delibird.png' in response.text) is shows_sprite
+    assert f'/static/img/sprites/{sprite}.png' in response.text
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        pytest.param('Booster Box', id='not_a_pokemon'),
+        pytest.param('Pikachu, Raichu', id='multiple_pokemon'),
+    ],
+)
+def test_view_items_shows_no_sprite(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    name: str,
+) -> None:
+    db_session.add(item_factory.get(name=name))
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert '/static/img/sprites/' not in response.text
 
 
 @pytest.mark.parametrize(
