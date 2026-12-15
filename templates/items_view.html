@@ -11,15 +11,17 @@
 {% block content %}
   {% include 'items/_search_panel.html' %}
 
-  <div class="filter-bar">
-    <span class="result-count">{{ num_results }} item{{ '' if num_results == 1 else 's' }}</span>
-    {% include 'items/_filter_chips.html' %}
-    {{ ui.max_rows_form(request, show_limit) }}
+  <div class="fit-column">
+    <div class="filter-bar">
+      <span class="result-count">{{ num_results }} item{{ '' if num_results == 1 else 's' }}</span>
+      {% include 'items/_filter_chips.html' %}
+      {{ ui.max_rows_form(request, show_limit) }}
+    </div>
+
+    {% include 'items/_items_table.html' %}
+
+    {{ ui.pagination(prev_url, next_url) }}
   </div>
-
-  {% include 'items/_items_table.html' %}
-
-  {{ ui.pagination(prev_url, next_url) }}
 {% endblock %}
 
 {% block scripts %}

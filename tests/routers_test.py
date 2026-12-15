@@ -1866,3 +1866,20 @@ def test_view_items_shows_jpy_sale_in_yen(
     response = client.get('/items_view')
     assert '¥5,500' in response.text
     assert '$5,500.00' not in response.text
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(20.87, '20.9%', id='rounds_to_one_decimal'),
+        pytest.param(9999.9, '9999.9%', id='upper_limit'),
+        pytest.param(1604300.0, '9999.9%', id='above_upper_limit_clamped'),
+        pytest.param(9999.96, '9999.9%', id='rounds_above_upper_limit_clamped'),
+        pytest.param(-999.9, '-999.9%', id='lower_limit'),
+        pytest.param(-1500.0, '-999.9%', id='below_lower_limit_clamped'),
+        pytest.param(-0.04, '0.0%', id='negative_rounding_to_zero_has_no_sign'),
+    ],
+)
+def test_format_net_percent(value: float | None, expected: str) -> None:
+    assert routers.format_net_percent(value) == expected

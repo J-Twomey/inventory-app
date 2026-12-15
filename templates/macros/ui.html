@@ -30,7 +30,7 @@
 
 {% macro grade_circle(company, grade) %}
   {%- if grade is not none -%}
-    <span class="grade-circle grade-circle-{{ company.name | lower }}" title="{{ company | grading_company_enum_format }} {{ grade }}">
+    <span class="grade-circle grade-circle-{{ company.name | lower }}" style="--grade-pct: {{ grade * 10 }}%" title="{{ company | grading_company_enum_format }} {{ grade }}">
       {{- grade | int if grade == grade | int else grade -}}
     </span>
   {%- else -%}

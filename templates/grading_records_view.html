@@ -16,14 +16,16 @@
     </div>
 
     {% set columns = [
-      ('Sub #', '', 'center'), ('Item ID', '', 'col-id'), ('Item', '', 'w-name'), ('Set', '', 'w-set'),
-      ('Lang', '', 'w-lang'), ('Cert', 'Grading', 'grp-alt left'), ('Grade', 'Grading', 'grp-alt center'),
-      ('Item cost', 'Cost', 'num'), ('Grading fee', 'Cost', 'num'), ('Total', 'Cost', 'num'),
-      ('Received', 'Result', 'grp-alt num'), ('Net', 'Result', 'grp-alt num'), ('Actions', '', ''),
+      ('Sub #', '', 'center w-sub'), ('Item ID', '', 'col-id w-id'), ('Item', '', 'w-name'),
+      ('Set', '', 'w-set'), ('Lang', '', 'w-lang'), ('Cert', 'Grading', 'grp-alt left w-cert'),
+      ('Grade', 'Grading', 'grp-alt center w-grade-grouped'), ('Item cost', 'Cost', 'num w-yen'),
+      ('Grading fee', 'Cost', 'num w-grading-fee'), ('Total', 'Cost', 'num w-yen'),
+      ('Received', 'Result', 'grp-alt num w-yen'), ('Net', 'Result', 'grp-alt num w-net'),
+      ('Actions', '', 'w-actions-2'),
     ] %}
 
     <div class="table-scroll">
-      <table class="data-table compact">
+      <table class="data-table compact fixed-cols">
         {{ ui.table_head(columns) }}
         <tbody>
           {% for record in records %}
@@ -31,7 +33,9 @@
             {% set cost = item.purchase_price + item.import_fee %}
             {% set total_cost = cost + record.grading_fee if record.grading_fee is not none else cost %}
             {% set net = item.return_jpy - total_cost if item.return_jpy is not none else none %}
-            <tr class="{{ 'row-cracked' if record.is_cracked else ('row-sold' if item.return_jpy is not none else '') }}">
+            {% set row_state = 'row-cracked' if record.is_cracked else ('row-sold' if item.return_jpy is not none else '') %}
+            {% set sub_end = loop.nextitem is defined and loop.nextitem.submission_number != record.submission_number %}
+            <tr class="{{ row_state }}{{ ' sub-end' if sub_end }}">
               <td class="center strong">{{ record.submission_number }}</td>
               <td class="col-id">#{{ record.item_id }}</td>
               <td class="strong">{{ ui.trunc(item.name, 'name') }}</td>

@@ -941,6 +941,14 @@ def format_percent(value: float | None) -> str:
     return f'{value:,.2f}%'
 
 
+def format_net_percent(value: float | None) -> str:
+    if value is None:
+        return ''
+    # Clamped so extreme outliers (e.g. a ¥1 purchase) can't widen the column; + 0.0 avoids '-0.0%'
+    clamped = min(max(round(value, 1), -999.9), 9999.9) + 0.0
+    return f'{clamped:.1f}%'
+
+
 def format_enum(e: E) -> str:
     return e.name.title().replace('_', ' ') if e else ''
 
@@ -961,6 +969,7 @@ templates.env.filters['yen'] = format_yen
 templates.env.filters['sale_amount'] = format_sale_amount
 templates.env.filters['decimal_yen'] = format_yen_with_decimal
 templates.env.filters['percent'] = format_percent
+templates.env.filters['net_percent'] = format_net_percent
 templates.env.filters['enum'] = format_enum
 templates.env.filters['grading_company_enum_format'] = format_grading_company_enum
 templates.env.filters['selling_platform_enum_format'] = format_selling_platform_enum

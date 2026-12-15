@@ -15,7 +15,7 @@
     </div>
 
     {% set columns = [
-      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', ''), ('Source', '', ''),
+      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', 'date'), ('Source', '', ''),
       ('Amount ¥', '', 'num'), ('Actions', '', ''),
     ] %}
 
@@ -27,7 +27,7 @@
             <tr>
               <td class="num">{{ '#' ~ remuneration.item_id if remuneration.item_id is not none else ui.dash() }}</td>
               <td class="strong">{{ remuneration.item.name if remuneration.item is not none else ui.dash() }}</td>
-              <td>{{ remuneration.remuneration_date }}</td>
+              <td class="date">{{ remuneration.remuneration_date }}</td>
               <td>{{ remuneration.remuneration_source | enum }}</td>
               <td class="num">{{ remuneration.remuneration_amount_jpy | yen }}</td>
               <td>

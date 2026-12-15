@@ -15,7 +15,7 @@
     </div>
 
     {% set columns = [
-      ('Date', '', ''), ('Order item', '', ''), ('Type', '', ''), ('Volume', '', 'num'),
+      ('Date', '', 'date'), ('Order item', '', ''), ('Type', '', ''), ('Volume', '', 'num'),
       ('Location', '', ''), ('Cost ¥', '', 'num'), ('Actions', '', ''),
     ] %}
 
@@ -25,7 +25,7 @@
         <tbody>
           {% for expense in expenses %}
             <tr>
-              <td>{{ expense.expense_date }}</td>
+              <td class="date">{{ expense.expense_date }}</td>
               <td class="strong">{{ expense.order_item }}</td>
               <td>{{ expense.order_type | enum }}</td>
               <td class="num">{{ expense.volume }}</td>

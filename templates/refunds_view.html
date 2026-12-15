@@ -15,7 +15,7 @@
     </div>
 
     {% set columns = [
-      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', ''), ('Reason', '', ''),
+      ('Item ID', '', 'num'), ('Item', '', ''), ('Date', '', 'date'), ('Reason', '', ''),
       ('USD', 'Refund', 'grp-alt num'), ('JPY', 'Refund', 'grp-alt num'), ('Actions', '', ''),
     ] %}
 
@@ -27,7 +27,7 @@
             <tr>
               <td class="num">{{ '#' ~ refund.item_id if refund.item_id is not none else ui.dash() }}</td>
               <td class="strong">{{ refund.item.name if refund.item is not none else ui.dash() }}</td>
-              <td>{{ refund.refund_date }}</td>
+              <td class="date">{{ refund.refund_date }}</td>
               <td>{{ refund.refund_reason | enum }}</td>
               <td class="num">{{ refund.refund_amount_usd | dollar }}</td>
               <td class="num">{{ refund.refund_amount_jpy | yen }}</td>

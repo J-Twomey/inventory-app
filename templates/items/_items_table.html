@@ -1,20 +1,22 @@
 {% import 'macros/ui.html' as ui %}
 {% set columns = [
   ('ID', '', 'col-id'), ('Name', '', 'col-name w-name'), ('Set', '', 'w-set'),
-  ('Lang', '', 'w-lang'), ('Grade', '', 'center'), ('Intent', '', 'center'),
-  ('Date', 'Purchase', 'grp-alt'), ('Total cost', 'Purchase', 'grp-alt num'),
-  ('Status', '', 'center'),
+  ('Lang', '', 'w-lang'), ('Grade', '', 'center w-grade'), ('Intent', '', 'center w-intent'),
+  ('Date', 'Purchase', 'grp-alt date w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
+  ('G fee', 'Purchase', 'grp-alt num w-yen'), ('T cost', 'Purchase', 'grp-alt num w-yen'),
+  ('Status', '', 'center w-status'),
 ] %}
 {% if not selection_mode %}
   {% set columns = columns + [
-    ('Total', 'Sale', 'grp-alt num'), ('Date', 'Sale', 'grp-alt'), ('Return ¥', 'Sale', 'grp-alt num'),
-    ('Net ¥', 'Profit', 'num'), ('Net %', 'Profit', 'num'),
+    ('Total', 'Sale', 'grp-alt num w-yen'), ('Date', 'Sale', 'grp-alt date w-date'),
+    ('Return ¥', 'Sale', 'grp-alt num w-yen'),
+    ('Net ¥', 'Profit', 'num w-net'), ('Net %', 'Profit', 'num w-pct'),
   ] %}
 {% endif %}
-{% set columns = columns + [('Actions', '', '')] %}
+{% set columns = columns + [('Actions', '', 'w-actions-3')] %}
 
 <div class="table-scroll">
-  <table class="data-table sticky-cols compact">
+  <table class="data-table sticky-cols compact fixed-cols">
     {{ ui.table_head(columns) }}
     <tbody>
       {% for item in items %}
@@ -26,15 +28,17 @@
           <td>{{ ui.trunc(item.language | enum, 'lang') }}</td>
           <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
           <td class="center">{{ ui.intent_chip(item.intent) }}</td>
-          <td>{{ ui.short_date(item.purchase_date) }}</td>
+          <td class="date">{{ ui.short_date(item.purchase_date) }}</td>
+          <td class="num">{{ item.purchase_price | yen }}</td>
+          <td class="num">{{ ui.dash() if not item.total_grading_fees else item.total_grading_fees | yen }}</td>
           <td class="num">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
           <td class="center">{{ ui.status_chip(item.status) }}</td>
           {% if not selection_mode %}
             <td class="num">{{ ui.dash() if item.sale_total is none else item.sale_total | sale_amount(cur) }}</td>
-            <td>{{ ui.short_date(item.sale_date) }}</td>
+            <td class="date">{{ ui.short_date(item.sale_date) }}</td>
             <td class="num">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
             <td class="num">{{ ui.net_chip(item.net_jpy, item.net_jpy | yen) }}</td>
-            <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | percent) }}</td>
+            <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | net_percent) }}</td>
           {% endif %}
           <td>
             <div class="row-actions">
@@ -55,8 +59,6 @@
             <div class="details-inner">
               {% set details = [
                 ('Type', item.category | enum),
-                ('Purchase price', item.purchase_price | yen),
-                ('Grading fees', item.total_grading_fees | yen),
                 ('List price', item.list_price | sale_amount(cur) if item.list_price is not none else none),
                 ('List date', item.list_date),
                 ('Sale fees', item.total_fees | sale_amount(cur) if item.total_fees is not none else none),

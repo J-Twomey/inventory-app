@@ -147,7 +147,7 @@ body {
 main {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 28px 16px 56px;
+  padding: 28px 12px 56px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -772,6 +772,10 @@ select.in {
   text-align: center;
 }
 
+.data-table .date {
+  text-align: center;
+}
+
 .data-table .left {
   text-align: left;
 }
@@ -876,7 +880,7 @@ select.in {
 
 .data-table.compact th,
 .data-table.compact td {
-  padding: 6px 7px;
+  padding: 6px 5px;
 }
 
 .data-table.compact thead th {
@@ -884,13 +888,26 @@ select.in {
   letter-spacing: 0.02em;
 }
 
+.compact .th-group {
+  letter-spacing: 0.04em;
+}
+
 .compact .chip {
-  padding: 1px 6px;
+  padding: 1px 5px;
   font-size: 11px;
 }
 
 .compact .net {
   padding: 1px 5px;
+}
+
+.compact .row-actions {
+  gap: 3px;
+}
+
+.compact .btn-circle {
+  width: 26px;
+  height: 26px;
 }
 
 .compact .btn-sm {
@@ -927,9 +944,9 @@ select.in {
 
 /* Shared widths for truncated item columns; the w-* classes go on the column headers */
 .compact {
-  --w-name: 140px;
-  --w-set: 140px;
-  --w-lang: 64px;
+  --w-name: 132px;
+  --w-set: 132px;
+  --w-lang: 60px;
 }
 
 .trunc-name {
@@ -945,15 +962,91 @@ select.in {
 }
 
 .compact .w-name {
-  width: calc(var(--w-name) + 14px);
+  width: calc(var(--w-name) + 10px);
 }
 
 .compact .w-set {
-  width: calc(var(--w-set) + 14px);
+  width: calc(var(--w-set) + 10px);
 }
 
 .compact .w-lang {
-  width: calc(var(--w-lang) + 14px);
+  width: calc(var(--w-lang) + 10px);
+}
+
+/* ¥9,999,999 */
+.compact .w-yen {
+  width: 80px;
+}
+
+/* Every column gets a set width so the table is the same width whatever rows it shows.
+   width: 0 makes the browser size the table to the sum of the column widths. */
+.data-table.fixed-cols {
+  table-layout: fixed;
+  width: 0;
+}
+
+.fixed-cols th,
+.fixed-cols td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fixed-cols .w-sub {
+  width: 48px;
+}
+
+.fixed-cols .w-id {
+  width: 56px;
+}
+
+/* 10-digit cert */
+.fixed-cols .w-cert {
+  width: 87px;
+}
+
+.fixed-cols .w-grade {
+  width: 56px;
+}
+
+/* The 'Grading' group label is wider than the grade circle */
+.fixed-cols .w-grade-grouped {
+  width: 66px;
+}
+
+/* The 'Grading fee' heading is wider than w-yen */
+.fixed-cols .w-grading-fee {
+  width: 94px;
+}
+
+.fixed-cols .w-intent {
+  width: 68px;
+}
+
+.fixed-cols .w-date {
+  width: 74px;
+}
+
+.fixed-cols .w-status {
+  width: 94px;
+}
+
+/* ¥-9,999,999 chip */
+.fixed-cols .w-net {
+  width: 101px;
+}
+
+/* 9999.9% chip, format_net_percent's widest output */
+.fixed-cols .w-pct {
+  width: 81px;
+}
+
+/* Widths for 2 and 3 circle buttons */
+.fixed-cols .w-actions-2 {
+  width: 66px;
+}
+
+.fixed-cols .w-actions-3 {
+  width: 94px;
 }
 
 .grade-circle {
@@ -966,20 +1059,21 @@ select.in {
   border-radius: 50%;
   font-size: 12px;
   font-weight: 800;
-  color: #fff;
+  color: var(--ink);
+  /* --grade-pct is set inline from the grade: 10% at grade 1 up to the full colour at 10 */
+  background: color-mix(in srgb, var(--grade-color) var(--grade-pct, 100%), #fff);
 }
 
 .grade-circle-psa {
-  background: #D62A22;
+  --grade-color: #D62A22;
 }
 
 .grade-circle-cgc {
-  background: #2F6FD6;
+  --grade-color: #2F6FD6;
 }
 
 .grade-circle-bgs {
-  background: #D4A72C;
-  color: var(--ink);
+  --grade-color: #D4A72C;
 }
 
 .btn-circle {
@@ -1077,6 +1171,14 @@ select.in {
   background: #333;
 }
 
+.data-table tr.row-sold:not(.sub-end):has(+ tr.row-sold) > * {
+  border-bottom-color: #555;
+}
+
+.data-table tr.sub-end > * {
+  border-bottom: 18px solid #1F4FE0;
+}
+
 .data-table .item-id-input {
   width: 110px;
   min-height: 34px;
@@ -1099,7 +1201,6 @@ select.in {
 
 .status-closed {
   background: var(--danger);
-  color: #fff;
 }
 
 .status-listed {
