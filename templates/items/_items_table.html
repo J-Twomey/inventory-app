@@ -1,16 +1,16 @@
 {% import 'macros/ui.html' as ui %}
 {% set columns = [
   ('ID', '', 'col-id'), ('Name', '', 'col-name w-name'), ('Set', '', 'w-set'),
-  ('Lang', '', 'center w-lang'), ('Grade', '', 'center w-grade'), ('Intent', '', 'center w-intent'),
-  ('Date', 'Purchase', 'grp-alt date w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
-  ('G fee', 'Purchase', 'grp-alt num w-yen'), ('T cost', 'Purchase', 'grp-alt num w-yen'),
-  ('Status', '', 'center w-status'),
+  ('Lang', '', 'center w-lang'), ('Grade', '', 'center w-grade'),
+  ('Date', 'Purchase', 'grp-alt num w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
+  ('Fee', 'Grading', 'grp-alt num w-yen'), ('Cost', 'Total', 'grp-alt num w-yen-bold'),
+  ('Intent', '', 'center w-intent'), ('Status', '', 'center w-status'),
 ] %}
 {% if not selection_mode %}
   {% set columns = columns + [
-    ('Total', 'Sale', 'grp-alt num w-yen'), ('Date', 'Sale', 'grp-alt date w-date'),
-    ('Return ¥', 'Sale', 'grp-alt num w-yen'),
-    ('Net ¥', 'Profit', 'num w-net'), ('Net %', 'Profit', 'num w-pct'),
+    ('Total', 'Sale', 'grp-alt num w-yen'), ('Date', 'Sale', 'grp-alt num w-date'),
+    ('Return ¥', 'Sale', 'grp-alt num w-yen-bold'),
+    ('Net ¥', 'Profit', 'num w-net'), ('Net %', 'Profit', 'num w-net'),
   ] %}
 {% endif %}
 {% set columns = columns + [('Actions', '', 'w-actions-3')] %}
@@ -27,16 +27,16 @@
           <td>{{ ui.trunc(item.set_name, 'set') }}</td>
           <td class="center">{{ ui.lang_flag(item.language) }}</td>
           <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
-          <td class="center">{{ ui.intent_chip(item.intent) }}</td>
-          <td class="date">{{ ui.short_date(item.purchase_date) }}</td>
+          <td class="date">{{ ui.date(item.purchase_date) }}</td>
           <td class="num">{{ item.purchase_price | yen }}</td>
           <td class="num">{{ ui.dash() if not item.total_grading_fees else item.total_grading_fees | yen }}</td>
-          <td class="num">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
+          <td class="num strong">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
+          <td class="center">{{ ui.intent_chip(item.intent) }}</td>
           <td class="center">{{ ui.status_chip(item.status) }}</td>
           {% if not selection_mode %}
             <td class="num">{{ ui.dash() if item.sale_total is none else item.sale_total | sale_amount(cur) }}</td>
-            <td class="date">{{ ui.short_date(item.sale_date) }}</td>
-            <td class="num">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
+            <td class="date">{{ ui.date(item.sale_date) }}</td>
+            <td class="num strong">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
             <td class="num">{{ ui.net_chip(item.net_jpy, item.net_jpy | yen) }}</td>
             <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | net_percent) }}</td>
           {% endif %}

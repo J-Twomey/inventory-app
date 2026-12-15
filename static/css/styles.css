@@ -995,6 +995,11 @@ select.in {
   width: 80px;
 }
 
+/* Bold ¥9,999,999 is wider than w-yen allows */
+.compact .w-yen-bold {
+  width: 83px;
+}
+
 /* Every column gets a set width so the table is the same width whatever rows it shows.
    width: 0 makes the browser size the table to the sum of the column widths. */
 .data-table.fixed-cols {
@@ -1039,22 +1044,18 @@ select.in {
   width: 68px;
 }
 
+/* 2000-00-00, the widest YYYY-MM-DD in Archivo */
 .fixed-cols .w-date {
-  width: 74px;
+  width: 82px;
 }
 
 .fixed-cols .w-status {
   width: 94px;
 }
 
-/* ¥-9,999,999 chip */
+/* ¥9,999,999 chip, wider than the largest expected loss ¥-999,999 */
 .fixed-cols .w-net {
-  width: 101px;
-}
-
-/* 9999.9% chip, format_net_percent's widest output */
-.fixed-cols .w-pct {
-  width: 81px;
+  width: 97px;
 }
 
 /* Widths for 2 and 3 circle buttons */

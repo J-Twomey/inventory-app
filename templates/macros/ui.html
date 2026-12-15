@@ -19,9 +19,9 @@
 {% endmacro %}
 
 
-{% macro short_date(value) %}
+{% macro date(value) %}
   {%- if value is not none -%}
-    <span title="{{ value }}">{{ value.strftime('%y-%m-%d') }}</span>
+    {{ value }}
   {%- else -%}
     {{ dash() }}
   {%- endif -%}
