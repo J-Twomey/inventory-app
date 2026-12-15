@@ -952,6 +952,23 @@ select.in {
   max-width: var(--w-name);
 }
 
+.name-with-sprite {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: var(--w-name);
+}
+
+.name-with-sprite .trunc {
+  min-width: 0;
+}
+
+.name-sprite {
+  flex: none;
+  height: 26px;
+  image-rendering: pixelated;
+}
+
 .trunc-set {
   max-width: var(--w-set);
 }

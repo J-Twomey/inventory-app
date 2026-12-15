@@ -23,7 +23,7 @@
         {% set cur = item.sale_currency %}
         <tr>
           <th scope="row" class="col-id">#{{ item.id }}</th>
-          <td class="col-name strong">{{ ui.trunc(item.name, 'name') }}</td>
+          <td class="col-name strong">{{ ui.item_name(item.name) }}</td>
           <td>{{ ui.trunc(item.set_name, 'set') }}</td>
           <td class="center">{{ ui.lang_flag(item.language) }}</td>
           <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>

@@ -48,6 +48,18 @@
 {% endmacro %}
 
 
+{% macro item_name(name) %}
+  {%- if name and 'delibird' in name | lower -%}
+    <span class="name-with-sprite">
+      {{- trunc(name, 'name') -}}
+      <img class="name-sprite" src="/static/img/sprites/delibird.png" alt="">
+    </span>
+  {%- else -%}
+    {{ trunc(name, 'name') }}
+  {%- endif -%}
+{% endmacro %}
+
+
 {# Truncated text cell content; kind is name or set (widths in .trunc-*) #}
 {% macro trunc(value, kind) %}
   {%- if value -%}

@@ -1869,6 +1869,28 @@ def test_view_items_shows_jpy_sale_in_yen(
 
 
 @pytest.mark.parametrize(
+    ('name', 'shows_sprite'),
+    [
+        pytest.param('Delibird', True, id='exact_name'),
+        pytest.param('Holiday DELIBIRD Promo', True, id='within_name_any_case'),
+        pytest.param('Pikachu', False, id='other_name'),
+    ],
+)
+def test_view_items_shows_delibird_sprite_for_delibird_names(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    name: str,
+    shows_sprite: bool,
+) -> None:
+    db_session.add(item_factory.get(name=name))
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert ('/static/img/sprites/delibird.png' in response.text) is shows_sprite
+
+
+@pytest.mark.parametrize(
     ('value', 'expected'),
     [
         pytest.param(None, '', id='none'),
