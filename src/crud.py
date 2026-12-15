@@ -101,8 +101,7 @@ def get_newest_items(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Item]:
-    items = db.query(Item).order_by(Item.id.desc()).offset(skip).limit(limit).all()
-    return list(reversed(items))
+    return db.query(Item).order_by(Item.id.desc()).offset(skip).limit(limit).all()
 
 
 def get_total_number_of_items(db: Session) -> int:
@@ -127,7 +126,7 @@ def search_for_items(
 ) -> Sequence[Item]:
     search_values = search_params.model_dump(exclude_unset=True)
     filters, post_filters = build_search_filters(search_values)
-    statement = select(Item)
+    statement = select(Item).order_by(Item.id.desc())
     if len(filters) > 0:
         statement = statement.where(and_(*filters))
     results = db.execute(statement).scalars().all()
@@ -269,7 +268,7 @@ def get_newest_submissions(
     skip: int = 0,
     limit: int = 100,
 ) -> list[Submission]:
-    submissions = (
+    return (
         db.query(
             Submission,
         )
@@ -278,7 +277,6 @@ def get_newest_submissions(
         .limit(limit)
         .all()
     )
-    return list(reversed(submissions))
 
 
 def get_total_number_of_submissions(db: Session) -> int:
@@ -331,7 +329,7 @@ def get_newest_grading_records(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[GradingRecord]:
-    items = (
+    return (
         db.query(GradingRecord)
         .order_by(
             desc(GradingRecord.submission_number),
@@ -341,7 +339,6 @@ def get_newest_grading_records(
         .limit(limit)
         .all()
     )
-    return list(reversed(items))
 
 
 def get_total_number_of_grading_records(db: Session) -> int:
@@ -448,7 +445,7 @@ def get_newest_refunds(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Refund]:
-    refunds = (
+    return (
         db.query(Refund)
         .order_by(
             desc(Refund.refund_date),
@@ -458,7 +455,6 @@ def get_newest_refunds(
         .limit(limit)
         .all()
     )
-    return list(reversed(refunds))
 
 
 def get_total_number_of_refunds(db: Session) -> int:
@@ -515,7 +511,7 @@ def get_newest_remunerations(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Remuneration]:
-    remunerations = (
+    return (
         db.query(Remuneration)
         .order_by(
             desc(Remuneration.remuneration_date),
@@ -525,7 +521,6 @@ def get_newest_remunerations(
         .limit(limit)
         .all()
     )
-    return list(reversed(remunerations))
 
 
 def get_total_number_of_remunerations(db: Session) -> int:
@@ -582,7 +577,7 @@ def get_newest_expenses(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Expense]:
-    expenses = (
+    return (
         db.query(Expense)
         .order_by(
             desc(Expense.expense_date),
@@ -592,7 +587,6 @@ def get_newest_expenses(
         .limit(limit)
         .all()
     )
-    return list(reversed(expenses))
 
 
 def get_total_number_of_expenses(db: Session) -> int:

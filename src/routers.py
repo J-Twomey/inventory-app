@@ -890,7 +890,7 @@ def slice_items(
     skip: int,
     show_limit: int,
 ) -> Sequence[Item]:
-    return items[-(skip + show_limit) : -skip if skip != 0 else None]
+    return items[skip : skip + show_limit]
 
 
 def generate_page_urls(
@@ -899,13 +899,13 @@ def generate_page_urls(
     show_limit: int,
     num_results: int,
 ) -> tuple[str, str]:
-    if skip + show_limit < num_results:
-        prev_url = str(request.url.include_query_params(skip=skip + show_limit))
+    if skip > 0:
+        prev_url = str(request.url.include_query_params(skip=max(0, skip - show_limit)))
     else:
         prev_url = 'none'
 
-    if skip > 0:
-        next_url = str(request.url.include_query_params(skip=max(0, skip - show_limit)))
+    if skip + show_limit < num_results:
+        next_url = str(request.url.include_query_params(skip=skip + show_limit))
     else:
         next_url = 'none'
     return prev_url, next_url
