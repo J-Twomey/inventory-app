@@ -12,7 +12,6 @@
   <div class="fit-column">
     <div class="filter-bar">
       <span class="result-count">{{ num_results }} submission{{ '' if num_results == 1 else 's' }}</span>
-      <span class="muted">Click a submission number, company or date to edit it.</span>
       {{ ui.max_rows_form(request, show_limit) }}
     </div>
 
@@ -30,7 +29,7 @@
     ] %}
     {% set company_options = grading_company_enum | rejectattr('name', 'eq', 'RAW') | map(attribute='name') | join(',') %}
 
-    <div class="table-scroll">
+    <div class="table-scroll full-height">
       <table class="data-table compact fixed-cols">
         {{ ui.table_head(columns) }}
         <tbody>

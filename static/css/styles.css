@@ -698,6 +698,10 @@ select.in {
   box-shadow: var(--shadow);
 }
 
+.table-scroll.full-height {
+  max-height: none;
+}
+
 /* Narrow tables: the table, its controls and pagination shrink to the table's width */
 .fit-column {
   display: flex;
