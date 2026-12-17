@@ -30,10 +30,10 @@
         <tbody>
           {% for record in records %}
             {% set item = record.original_item %}
-            {% set cost = item.purchase_price + item.import_fee %}
+            {% set cost = record.card_cost %}
             {% set total_cost = cost + record.grading_fee if record.grading_fee is not none else cost %}
-            {% set net = item.return_jpy - total_cost if item.return_jpy is not none else none %}
-            {% set row_state = 'row-cracked' if record.is_cracked else ('row-sold' if item.return_jpy is not none else '') %}
+            {% set net = record.return_jpy - total_cost if record.return_jpy is not none else none %}
+            {% set row_state = 'row-cracked' if record.is_cracked else ('row-sold' if record.return_jpy is not none else '') %}
             {% set sub_end = loop.nextitem is defined and loop.nextitem.submission_number != record.submission_number %}
             <tr class="{{ row_state }}{{ ' sub-end' if sub_end }}">
               <td class="center strong">{{ record.submission_number }}</td>
@@ -46,7 +46,7 @@
               <td class="num">{{ cost | yen }}</td>
               <td class="num">{{ record.grading_fee | yen if record.grading_fee is not none else ui.dash() }}</td>
               <td class="num">{{ total_cost | yen }}</td>
-              <td class="num">{{ item.return_jpy | yen if item.return_jpy is not none else ui.dash() }}</td>
+              <td class="num">{{ record.return_jpy | yen if record.return_jpy is not none else ui.dash() }}</td>
               <td class="num">{{ ui.net_chip(net, net | yen) }}</td>
               <td>
                 <div class="row-actions">

@@ -658,7 +658,6 @@ def test_submission_profit_on_sold(
 ) -> None:
     item = item_with_submissions_factory(
         grading_fees=[grading_fee],
-        is_cracked_flags=[True],
         purchase_price=1000,
         import_fee=100,
         sale_total=20.0,
@@ -670,6 +669,68 @@ def test_submission_profit_on_sold(
     assert submission.profit_on_sold == expected_profit
     assert submission.profit_per_sold == expected_profit
     assert submission.profit_per_closed == expected_profit
+
+
+@pytest.mark.parametrize(
+    ('is_cracked', 'expected_card_cost', 'expected_return_jpy'),
+    [
+        pytest.param(False, 1100, 1800, id='not_cracked'),
+        pytest.param(True, 0, None, id='cracked'),
+    ],
+)
+def test_grading_record_card_cost_and_return_jpy(
+    item_with_submissions_factory: Callable[..., Item],
+    is_cracked: bool,
+    expected_card_cost: int,
+    expected_return_jpy: int | None,
+) -> None:
+    item = item_with_submissions_factory(
+        is_cracked_flags=[is_cracked],
+        purchase_price=1000,
+        import_fee=100,
+        sale_total=20.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+    record = item.submissions[0]
+    assert record.card_cost == expected_card_cost
+    assert record.return_jpy == expected_return_jpy
+
+
+def test_submission_totals_cracked_then_resubmitted_and_sold(
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item = item_with_submissions_factory(
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 2000],
+        is_cracked_flags=[True, False],
+        purchase_price=1000,
+        import_fee=100,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+    cracked_sub, resub = (r.submission for r in sorted(item.submissions, key=lambda r: r.id))
+
+    assert cracked_sub.card_cost == 0
+    assert cracked_sub.total_cost == 1000
+    assert cracked_sub.total_return == 0
+    assert cracked_sub.total_profit == -1000
+    assert cracked_sub.profit_on_sold == 0
+    assert cracked_sub.num_sold == 0
+    assert cracked_sub.num_closed == 1
+
+    assert resub.card_cost == 1100
+    assert resub.total_cost == 3100
+    assert resub.total_return == 4800
+    assert resub.total_profit == 1700
+    assert resub.profit_on_sold == 1700
+    assert resub.num_sold == 1
+    assert resub.num_closed == 1
 
 
 def test_grading_record_is_newest_for_item(

@@ -1709,6 +1709,30 @@ def test_view_grading_records_resub_delete_prompt_says_grade_removed(
     ) in response.text
 
 
+def test_view_grading_records_cracked_record_shows_no_card_cost_or_sale(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 2000],
+        is_cracked_flags=[True, False],
+        purchase_price=7000,
+        import_fee=0,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+
+    response = client.get('/grading_records_view')
+
+    assert response.text.count('¥4,800') == 1
+    assert response.text.count('¥7,000') == 1
+
+
 def test_view_grading_records_shows_total_count_beyond_show_limit(
     client: TestClient,
     item_with_submissions_factory: Callable[..., Item],

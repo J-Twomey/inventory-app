@@ -379,50 +379,45 @@ def test_appropriate_group_discount_error(item_create_factory: ItemCreateFactory
         )
 
 
-def test_appropriate_audit_target_no_error(item_create_factory: ItemCreateFactory) -> None:
-    item_create_factory.get(
+def test_audit_target_allowed_in_storage(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
         status=item_enums.Status.VAULT,
         audit_target=True,
     )
+    assert item.audit_target is True
 
 
-def test_appropriate_audit_target_listing_error(item_create_factory: ItemCreateFactory) -> None:
-    with pytest.raises(
-        ValidationError,
-        match='Item assigned as an audit target can not be listed or closed',
-    ):
-        item_create_factory.get(
-            purchase_date=date(2025, 5, 5),
-            status=item_enums.Status.LISTED,
-            intent=item_enums.Intent.SELL,
-            list_type=item_enums.ListingType.AUCTION,
-            list_date=date(2025, 5, 6),
-            selling_platform=item_enums.SellingPlatform.EBAY,
-            list_price=1.0,
-            audit_target=True,
-        )
+def test_audit_target_allowed_when_listed(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
+        purchase_date=date(2025, 5, 5),
+        status=item_enums.Status.LISTED,
+        intent=item_enums.Intent.SELL,
+        list_type=item_enums.ListingType.AUCTION,
+        list_date=date(2025, 5, 6),
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        list_price=1.0,
+        audit_target=True,
+    )
+    assert item.audit_target is True
 
 
-def test_appropriate_audit_target_closed_error(item_create_factory: ItemCreateFactory) -> None:
-    with pytest.raises(
-        ValidationError,
-        match='Item assigned as an audit target can not be listed or closed',
-    ):
-        item_create_factory.get(
-            purchase_date=date(2025, 5, 5),
-            status=item_enums.Status.CLOSED,
-            selling_platform=item_enums.SellingPlatform.EBAY,
-            intent=item_enums.Intent.SELL,
-            list_type=item_enums.ListingType.AUCTION,
-            list_date=date(2025, 5, 6),
-            list_price=1.0,
-            sale_date=date(2025, 5, 6),
-            sale_total=1.0,
-            sale_fee=0.1,
-            shipping=0.1,
-            jpy_exchange_rate=150.0,
-            audit_target=True,
-        )
+def test_audit_target_allowed_when_closed(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
+        purchase_date=date(2025, 5, 5),
+        status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        intent=item_enums.Intent.SELL,
+        list_type=item_enums.ListingType.AUCTION,
+        list_date=date(2025, 5, 6),
+        list_price=1.0,
+        sale_date=date(2025, 5, 6),
+        sale_total=1.0,
+        sale_fee=0.1,
+        shipping=0.1,
+        jpy_exchange_rate=150.0,
+        audit_target=True,
+    )
+    assert item.audit_target is True
 
 
 def test_appropriate_status_based_on_intent_no_error(

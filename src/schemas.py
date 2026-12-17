@@ -214,12 +214,6 @@ class ItemCreate(ItemBase):
             raise ValueError('Group discount cannot be assigned to an unsold item')
         return self
 
-    @model_validator(mode='after')
-    def appropriate_audit_target(self) -> Self:
-        if self.audit_target and self.status in (Status.CLOSED, Status.LISTED):
-            raise ValueError('Item assigned as an audit target can not be listed or closed')
-        return self
-
 
 class ItemUpdate(ItemBase):
     def to_model_kwargs(self) -> dict[str, Any]:

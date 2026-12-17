@@ -407,12 +407,7 @@ class Submission(Base):
 
     @hybrid_property
     def card_cost(self) -> int:
-        return sum(
-            [
-                item.original_item.purchase_price + item.original_item.import_fee
-                for item in self.submission_items
-            ],
-        )
+        return sum(record.card_cost for record in self.submission_items)
 
     @hybrid_property
     def grading_cost(self) -> int:
@@ -425,12 +420,9 @@ class Submission(Base):
 
     @hybrid_property
     def total_return(self) -> int:
-        return_values = [
-            item.original_item.return_jpy
-            for item in self.submission_items
-            if item.original_item.return_jpy is not None
-        ]
-        return sum(return_values)
+        return sum(
+            record.return_jpy for record in self.submission_items if record.return_jpy is not None
+        )
 
     @hybrid_property
     def total_profit(self) -> int:
@@ -438,15 +430,11 @@ class Submission(Base):
 
     @hybrid_property
     def profit_on_sold(self) -> int:
-        profits = [
-            item.original_item.return_jpy
-            - item.original_item.purchase_price
-            - item.original_item.import_fee
-            - (item.grading_fee or 0)
-            for item in self.submission_items
-            if item.original_item.return_jpy is not None
-        ]
-        return sum(profits)
+        return sum(
+            record.return_jpy - record.card_cost - (record.grading_fee or 0)
+            for record in self.submission_items
+            if record.return_jpy is not None
+        )
 
     @hybrid_property
     def num_cards(self) -> int:
@@ -454,10 +442,7 @@ class Submission(Base):
 
     @hybrid_property
     def num_sold(self) -> int:
-        sold_items = [
-            item for item in self.submission_items if item.original_item.return_jpy is not None
-        ]
-        return len(sold_items)
+        return len([record for record in self.submission_items if record.return_jpy is not None])
 
     @hybrid_property
     def percent_sold(self) -> float:
@@ -471,12 +456,13 @@ class Submission(Base):
 
     @hybrid_property
     def num_closed(self) -> int:
-        sold_or_cracked_items = [
-            item
-            for item in self.submission_items
-            if (item.original_item.return_jpy is not None) or item.is_cracked
-        ]
-        return len(sold_or_cracked_items)
+        return len(
+            [
+                record
+                for record in self.submission_items
+                if record.return_jpy is not None or record.is_cracked
+            ],
+        )
 
     @hybrid_property
     def percent_closed(self) -> float:
@@ -509,6 +495,18 @@ class GradingRecord(Base):
 
     submission: Mapped[Submission] = relationship(back_populates='submission_items')
     original_item: Mapped[Item] = relationship(back_populates='submissions')
+
+    @property
+    def card_cost(self) -> int:
+        if self.is_cracked:
+            return 0
+        return self.original_item.purchase_price + self.original_item.import_fee
+
+    @property
+    def return_jpy(self) -> int | None:
+        if self.is_cracked:
+            return None
+        return self.original_item.return_jpy
 
     @property
     def is_newest_for_item(self) -> bool:
