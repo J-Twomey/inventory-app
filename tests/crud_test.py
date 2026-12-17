@@ -10,7 +10,7 @@ from src import (
     models,
     schemas,
 )
-from src.item_totals import (
+from src.totals import (
     ItemTotals,
     sum_item_totals,
 )
@@ -226,6 +226,14 @@ def test_get_item_totals(
         sold_cost=2000,
         sale_total_usd=100.0,
     )
+
+
+def test_get_all_submissions(
+    db_session: Session,
+    submissions_for_totals: list[models.Submission],
+) -> None:
+    result = crud.get_all_submissions(db_session)
+    assert {s.id for s in result} == {s.id for s in submissions_for_totals}
 
 
 def test_get_item_totals_no_items(db_session: Session) -> None:

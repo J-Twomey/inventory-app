@@ -41,6 +41,7 @@ from .crud import (
     edit_refund,
     edit_remuneration,
     edit_submission_single_field,
+    get_all_submissions,
     get_expense,
     get_grading_record,
     get_item,
@@ -80,7 +81,6 @@ from .item_enums import (
     SellingPlatform,
     Status,
 )
-from .item_totals import sum_item_totals
 from .models import Item
 from .parsers import parse_submission_update_field
 from .schemas import (
@@ -98,6 +98,10 @@ from .schemas import (
     SubmissionCreate,
 )
 from .sprites import find_pokemon
+from .totals import (
+    sum_item_totals,
+    sum_submission_totals,
+)
 
 templates = Jinja2Templates(directory='templates')
 templates.env.globals['DEV_MODE'] = os.getenv('DEV_MODE') == '1'
@@ -294,6 +298,7 @@ def view_submissions_summary(
     show_limit = max(1, min(show_limit, 5000))
     num_results = get_total_number_of_submissions(db)
     submissions = get_newest_submissions(db, skip=skip, limit=show_limit)
+    totals = sum_submission_totals(get_all_submissions(db))
     prev_url, next_url = generate_page_urls(
         request=request,
         skip=skip,
@@ -305,6 +310,7 @@ def view_submissions_summary(
         'submissions_summary_view.html',
         {
             'submission_summaries': submissions,
+            'totals': totals,
             'num_results': num_results,
             'show_limit': show_limit,
             'prev_url': prev_url,

@@ -19,7 +19,6 @@ from .item_enums import (
     SellingPlatform,
     Status,
 )
-from .item_totals import ItemTotals
 from .models import (
     Expense,
     GradingRecord,
@@ -48,6 +47,7 @@ from .state_rules import (
     get_item_status_change_after_record_delete,
     get_item_status_change_after_record_edit,
 )
+from .totals import ItemTotals
 from .validators import (
     SupportsModelKwargs,
     check_all_grading_records_are_cracked,
@@ -306,6 +306,10 @@ def get_newest_submissions(
         .limit(limit)
         .all()
     )
+
+
+def get_all_submissions(db: Session) -> list[Submission]:
+    return db.query(Submission).all()
 
 
 def get_total_number_of_submissions(db: Session) -> int:

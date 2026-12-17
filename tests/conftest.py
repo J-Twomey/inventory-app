@@ -680,3 +680,33 @@ def items_for_totals(
 def totals_row(html: str) -> str:
     start = html.index('totals-table')
     return html[start : html.index('</tr>', start)]
+
+
+@pytest.fixture
+def submissions_for_totals(
+    item_with_submissions_factory: Callable[..., Item],
+) -> list[Submission]:
+    """A submission with one sold card and another with one unsold card, totalling:
+    grading 3,000, return 4,800, profit -2,200, profit on sold 2,800, 1 sold and 1 closed
+    """
+    sold = item_with_submissions_factory(
+        idx=1,
+        grading_record_ids=[1],
+        submission_ids=[1],
+        submission_numbers=[1],
+        grading_fees=[1000],
+        purchase_price=1000,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+    unsold = item_with_submissions_factory(
+        idx=2,
+        grading_record_ids=[2],
+        submission_ids=[2],
+        submission_numbers=[2],
+        grading_fees=[2000],
+        purchase_price=3000,
+    )
+    return [sold.submissions[0].submission, unsold.submissions[0].submission]

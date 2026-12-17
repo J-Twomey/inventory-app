@@ -2,7 +2,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .item_enums import SaleCurrency
-from .models import Item
+from .models import (
+    Item,
+    Submission,
+)
 
 
 @dataclass(frozen=True)
@@ -35,4 +38,37 @@ def sum_item_totals(items: Sequence[Item]) -> ItemTotals:
             sum(item.sale_total or 0 for item in items if item.sale_currency == SaleCurrency.USD),
             2,
         ),
+    )
+
+
+@dataclass(frozen=True)
+class SubmissionTotals:
+    grading_cost: int
+    total_return: int
+    total_profit: int
+    profit_on_sold: int
+    num_sold: int
+    num_closed: int
+
+    @property
+    def profit_per_sold(self) -> int | None:
+        if self.num_sold == 0:
+            return None
+        return round(self.profit_on_sold / self.num_sold)
+
+    @property
+    def profit_per_closed(self) -> int | None:
+        if self.num_closed == 0:
+            return None
+        return round(self.profit_on_sold / self.num_closed)
+
+
+def sum_submission_totals(submissions: Sequence[Submission]) -> SubmissionTotals:
+    return SubmissionTotals(
+        grading_cost=sum(s.grading_cost for s in submissions),
+        total_return=sum(s.total_return for s in submissions),
+        total_profit=sum(s.total_profit for s in submissions),
+        profit_on_sold=sum(s.profit_on_sold for s in submissions),
+        num_sold=sum(s.num_sold for s in submissions),
+        num_closed=sum(s.num_closed for s in submissions),
     )

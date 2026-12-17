@@ -1765,6 +1765,15 @@ def test_view_grading_records_shows_pokemon_sprite(
     assert '/static/img/sprites/moltres.png' in response.text
 
 
+@pytest.mark.usefixtures('submissions_for_totals')
+def test_view_submissions_summary_shows_totals_for_all_submissions(client: TestClient) -> None:
+    response = client.get('/submissions_summary_view', params={'show_limit': 1})
+
+    row = totals_row(response.text)
+    for total in ('¥3,000', '¥4,800', '¥2,800'):
+        assert total in row
+
+
 def test_view_submissions_summary_shows_total_count_beyond_show_limit(
     client: TestClient,
     item_with_submissions_factory: Callable[..., Item],
