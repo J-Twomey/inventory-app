@@ -1,188 +1,72 @@
 {% extends 'base.html' %}
+{% import 'macros/ui.html' as ui %}
 
-{% block title %}Submissions Summary{% endblock %}
+{% block title %}Submissions{% endblock %}
+{% block theme %}green{% endblock %}
+
+{% block page_actions %}
+  <a href="/add_submission" class="btn btn-primary">+ Add submission</a>
+{% endblock %}
 
 {% block content %}
-<a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
+  <div class="fit-column">
+    <div class="filter-bar">
+      <span class="result-count">{{ num_results }} submission{{ '' if num_results == 1 else 's' }}</span>
+      {{ ui.max_rows_form(request, show_limit) }}
+    </div>
 
-<form method="get" style="float: right;">
-  <label>
-    Max Rows:
-    <input
-      type="number"
-      name="show_limit"
-      value="{{ show_limit }}"
-      min="1"
-      step="1"
-      style="width: 5em;"
-      onchange="this.form.submit()"
-    >
-  </label>
-</form>
+    {% set columns = [
+      ('Sub #', '', 'center w-sub'), ('', '', 'center w-company'),
+      (['Sub', 'date'], '', 'date w-date'), (['Return', 'date'], '', 'date w-date'),
+      ('Cards', '', 'grp-alt num w-yen'), ('Grading', '', 'grp-alt num w-yen'),
+      (['Total', 'cost'], '', 'grp-alt num w-yen-bold'),
+      (['Total', 'return'], '', 'num w-total-return'), ('Profit', '', 'num w-profit'),
+      (['Profit', 'on sold'], '', 'num w-profit'), (['Break even', 'date'], '', 'date w-wide-date'),
+      (['#', 'cards'], '', 'grp-alt num w-count'), (['#', 'sold'], '', 'grp-alt num w-count'),
+      (['%', 'sold'], '', 'grp-alt num w-percent'), (['Profit', 'per sold'], '', 'grp-alt num w-net'),
+      (['#', 'closed'], '', 'grp-alt num w-count'), (['%', 'closed'], '', 'grp-alt num w-percent'),
+      (['Profit', 'per closed'], '', 'grp-alt num w-net'),
+    ] %}
+    {% set company_options = grading_company_enum | rejectattr('name', 'eq', 'RAW') | map(attribute='name') | join(',') %}
 
-<div style="margin-top: 25px; font-size: 14px;">
-  <table border="1" cellpadding="6" cellspacing="0">
-    <thead>
-      <tr>
-        <th>Sub #</th>
-        <th>Company</th>
-        <th>Sub Date</th>
-        <th>Ret Date</th>
-        <th>Card Cost</th>
-        <th>Grading Cost</th>
-        <th>Total Cost</th>
-        <th>Total Return</th>
-        <th>Profit</th>
-        <th>Profit on Sold</th>
-        <th>Break Even Date</th>
-        <th># Cards</th>
-        <th># Sold</th>
-        <th>% Sold</th>
-        <th>Profit per Sold</th>
-        <th># Closed</th>
-        <th>% Closed</th>
-        <th>Profit per Closed</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for summary in submission_summaries %}
-        <tr>
-          <td
-            class="editable centre-aligned"
-            data-type="int"
-            data-id="{{ summary.id }}"
-            data-field="submission_number"
-          >
-            {{ summary.submission_number }}
-          </td>
-          <td
-            class="editable centre-aligned"
-            data-type="select"
-            data-id="{{ summary.id }}"
-            data-field="submission_company"
-            data-options="
-              {% for gc in grading_company_enum if gc.name != 'RAW' %}
-                {{ gc.name }}
-                {% if not loop.last %},
-              {% endif %}
-              {% endfor %}
-            "
-          >
-            {{ summary.submission_company | grading_company_enum_format }}
-          </td>
-          <td class="
-            editable right-aligned
-            {% if summary.submission_date is none %}
-              gray
-            {% endif %}
-          "
-            data-type="date"
-            data-id="{{ summary.id }}"
-            data-field="submission_date">
-            {{ summary.submission_date if summary.submission_date else '' }}
-          </td>
-          <td class="
-            editable right-aligned
-            {% if summary.return_date is none %}
-              gray
-            {% endif %}
-          "
-            data-type="date"
-            data-id="{{ summary.id }}"
-            data-field="return_date">
-            {{ summary.return_date if summary.return_date else '' }}
-          </td>
-          <td class="right-aligned">{{ summary.card_cost | yen }}</td>
-          <td class="right-aligned">{{ summary.grading_cost | yen }}</td>
-          <td class="right-aligned">{{ summary.total_cost | yen }}</td>
-          <td class="right-aligned">{{ summary.total_return | yen }}</td>
-          <td class="
-            right-aligned
-            {% if summary.total_profit is none %}
-              faint
-            {% elif summary.total_profit > 0 %}
-              green
-            {% else %}
-              cyan
-            {% endif %}
-          ">
-            {{ summary.total_profit | yen }}
-          </td>
-          <td class="
-            right-aligned
-            {% if summary.profit_on_sold is none %}
-              faint
-            {% elif summary.profit_on_sold > 0 %}
-              green
-            {% else %}
-              cyan
-            {% endif %}
-          ">
-            {{ summary.profit_on_sold | yen }}
-          </td>
-          <td class="
-            editable right-aligned
-            {% if summary.break_even_date is none %}
-              gray
-            {% else %}
-              green
-            {% endif %}
-          "
-            data-type="date"
-            data-id="{{ summary.id }}"
-            data-field="break_even_date"
-            data-filled-class="green">
-            {{ summary.break_even_date if summary.break_even_date else '' }}
-          </td>
-          <td class="centre-aligned">{{ summary.num_cards }}</td>
-          <td class="centre-aligned">{{ summary.num_sold }}</td>
-          <td>{{ summary.percent_sold | percent }}</td>
-          <td class="
-            right-aligned
-            {% if summary.profit_per_sold is none %}
-              faint
-            {% elif summary.profit_per_sold > 0 %}
-              green
-            {% else %}
-              cyan
-            {% endif %}
-          ">
-            {{ summary.profit_per_sold | yen }}
-          </td>
-          <td class="centre-aligned">{{ summary.num_closed }}</td>
-          <td>{{ summary.percent_closed | percent }}</td>
-          <td class="
-            right-aligned
-            {% if summary.profit_per_closed is none %}
-              faint
-            {% elif summary.profit_per_closed > 0 %}
-              green
-            {% else %}
-              cyan
-            {% endif %}
-          ">
-            {{ summary.profit_per_closed | yen }}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-<br>
+    <div class="table-scroll full-height">
+      <table class="data-table compact fixed-cols">
+        {{ ui.table_head(columns) }}
+        <tbody>
+          {% for summary in submission_summaries %}
+            <tr>
+              <td class="editable center strong" data-type="int" data-id="{{ summary.id }}" data-field="submission_number">{{ summary.submission_number }}</td>
+              <td class="editable center" data-type="select" data-id="{{ summary.id }}" data-field="submission_company" data-options="{{ company_options }}">{{ summary.submission_company | grading_company_enum_format }}</td>
+              <td class="editable date" data-type="date" data-id="{{ summary.id }}" data-field="submission_date">{{ summary.submission_date or '' }}</td>
+              <td class="editable date" data-type="date" data-id="{{ summary.id }}" data-field="return_date">{{ summary.return_date or '' }}</td>
+              <td class="num">{{ summary.card_cost | yen }}</td>
+              <td class="num">{{ summary.grading_cost | yen }}</td>
+              <td class="num">{{ summary.total_cost | yen }}</td>
+              <td class="num">{{ summary.total_return | yen }}</td>
+              <td class="num">{{ ui.net_chip(summary.total_profit, summary.total_profit | yen) }}</td>
+              <td class="num">{{ ui.net_chip(summary.profit_on_sold, summary.profit_on_sold | yen) }}</td>
+              <td class="editable date {{ 'cell-gain' if summary.break_even_date }}" data-type="date" data-id="{{ summary.id }}" data-field="break_even_date" data-filled-class="cell-gain">{{ summary.break_even_date or '' }}</td>
+              <td class="num">{{ summary.num_cards }}</td>
+              <td class="num">{{ summary.num_sold }}</td>
+              <td class="num">{{ summary.percent_sold | percent }}</td>
+              <td class="num">{{ ui.net_chip(summary.profit_per_sold, summary.profit_per_sold | yen) }}</td>
+              <td class="num">{{ summary.num_closed }}</td>
+              <td class="num">{{ summary.percent_closed | percent }}</td>
+              <td class="num">{{ ui.net_chip(summary.profit_per_closed, summary.profit_per_closed | yen) }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="{{ columns | length }}" class="empty-state">No submissions found.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-<div class="pagination">
-  {% if prev_url != "none" %}
-    <a href="{{ prev_url }}" class="btn btn-black btn-small"><span>Previous</span></a>
-  {% else %}
-    <span class="btn btn-black-disabled btn-small"><span><<< End</span></span>
-  {% endif %}
+    {{ ui.pagination(prev_url, next_url) }}
+  </div>
+{% endblock %}
 
-  {% if next_url != "none" %}
-    <a href="{{ next_url }}" class="btn btn-black btn-small"><span>Next</span></a>
-  {% else %}
-    <span class="btn btn-black-disabled btn-small"><span>End >>></span></span>
-  {% endif %}
-</div>
-
-<script type="module" src="/static/js/pages/submissions_summary_view.js"></script>
+{% block scripts %}
+  <script type="module" src="/static/js/pages/submissions_summary_view.js"></script>
 {% endblock %}

@@ -1,0 +1,11 @@
+{% import 'macros/ui.html' as ui %}
+{% set f = remuneration if remuneration is defined else {} %}
+<section class="card">
+  <h2 class="card-title">Remuneration</h2>
+  <div class="card-fields-2">
+    {{ ui.text_field('Item ID', 'item_id', f.item_id, type='number') }}
+    {{ ui.text_field('Date', 'remuneration_date', f.remuneration_date, type='date', required=true) }}
+    {{ ui.text_field('Amount ¥', 'remuneration_amount_jpy', f.remuneration_amount_jpy, type='number', required=true) }}
+    {{ ui.select_field('Source', 'remuneration_source', remuneration_source_enum, f.remuneration_source) }}
+  </div>
+</section>

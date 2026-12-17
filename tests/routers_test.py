@@ -26,6 +26,7 @@ from .conftest import (
     closed_item,
     column_values,
     form_field_names,
+    totals_row,
 )
 
 
@@ -51,6 +52,38 @@ def test_view_items_shows_seeded_item(
     response = client.get('/items_view')
     assert response.status_code == 200
     assert 'SMOKE_TEST_ITEM' in response.text
+
+
+def test_view_items_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'show_limit': 1})
+
+    assert '3 items' in response.text
+
+
+def test_view_items_shows_search_result_count(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, name='MATCH'),
+            item_factory.get(idx=2, name='MATCH'),
+            item_factory.get(idx=3, name='OTHER'),
+        ],
+    )
+    db_session.flush()
+
+    response = client.get('/items_view', params={'name': 'MATCH', 'show_limit': 1})
+
+    assert '2 items' in response.text
 
 
 def test_view_items_no_qualifiers_shows_item_without_qualifiers(
@@ -646,7 +679,7 @@ ADD_REFUND_FORM_DATA = {
 def test_show_add_refund_form(client: TestClient) -> None:
     response = client.get('/add_refund')
     assert response.status_code == 200
-    assert 'Add New Refund' in response.text
+    assert '<h1>Add refund</h1>' in response.text
 
 
 def test_submit_add_refund_form_redirects_to_root(client: TestClient) -> None:
@@ -961,7 +994,7 @@ ADD_REMUNERATION_FORM_DATA = {
 def test_show_add_remuneration_form(client: TestClient) -> None:
     response = client.get('/add_remuneration')
     assert response.status_code == 200
-    assert 'Add New Remuneration' in response.text
+    assert '<h1>Add remuneration</h1>' in response.text
 
 
 def test_add_remuneration_form_field_names_match_schema(client: TestClient) -> None:
@@ -1273,7 +1306,7 @@ ADD_EXPENSE_FORM_DATA = {
 def test_show_add_expense_form(client: TestClient) -> None:
     response = client.get('/add_expense')
     assert response.status_code == 200
-    assert 'Add New Expense' in response.text
+    assert '<h1>Add expense</h1>' in response.text
 
 
 def test_add_expense_form_field_names_match_schema(client: TestClient) -> None:
@@ -1676,6 +1709,78 @@ def test_view_grading_records_resub_delete_prompt_says_grade_removed(
     ) in response.text
 
 
+def test_view_grading_records_cracked_record_shows_no_card_cost_or_sale(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[1, 2],
+        grading_fees=[1000, 2000],
+        is_cracked_flags=[True, False],
+        purchase_price=7000,
+        import_fee=0,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+
+    response = client.get('/grading_records_view')
+
+    assert response.text.count('¥4,800') == 1
+    assert response.text.count('¥7,000') == 1
+
+
+def test_view_grading_records_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2, 3],
+        submission_ids=[1, 2, 3],
+        submission_numbers=[1, 2, 3],
+        is_cracked_flags=[True, True, False],
+    )
+
+    response = client.get('/grading_records_view', params={'show_limit': 1})
+
+    assert '3 records' in response.text
+
+
+def test_view_grading_records_shows_pokemon_sprite(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        name="Blaine's Moltres",
+        grading_record_ids=[1],
+        submission_ids=[1],
+        submission_numbers=[1],
+    )
+
+    response = client.get('/grading_records_view')
+
+    assert '/static/img/sprites/moltres.png' in response.text
+
+
+def test_view_submissions_summary_shows_total_count_beyond_show_limit(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        grading_record_ids=[1, 2, 3],
+        submission_ids=[1, 2, 3],
+        submission_numbers=[1, 2, 3],
+        is_cracked_flags=[True, True, False],
+    )
+
+    response = client.get('/submissions_summary_view', params={'show_limit': 1})
+
+    assert '3 submissions' in response.text
+
+
 def test_add_item_form_field_names_match_schema(client: TestClient) -> None:
     response = client.get('/add_item')
     assert form_field_names(response.text) <= set(schemas.ItemCreate.model_fields)
@@ -1802,3 +1907,121 @@ def test_view_items_shows_jpy_sale_in_yen(
     response = client.get('/items_view')
     assert '¥5,500' in response.text
     assert '$5,500.00' not in response.text
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_view_items_shows_totals_for_all_items(
+    client: TestClient,
+) -> None:
+    response = client.get('/items_view', params={'show_limit': 1})
+
+    row = totals_row(response.text)
+    for total in ('¥3,000', '¥6,200', '$100.00', '¥12,000', '¥10,000', '500.0%'):
+        assert total in row
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_view_items_shows_totals_for_search_results_only(
+    client: TestClient,
+) -> None:
+    response = client.get('/items_view', params={'name': 'Alpha'})
+
+    row = totals_row(response.text)
+    for total in ('¥1,000', '¥3,000', '¥4,200'):
+        assert total in row
+    assert '¥6,200' not in row
+    assert '¥12,000' not in row
+
+
+def test_items_lookup_shows_no_totals(client: TestClient) -> None:
+    response = client.get('/items_lookup')
+    assert 'totals-table' not in response.text
+
+
+@pytest.mark.parametrize(
+    ('name', 'sprite'),
+    [
+        pytest.param('Delibird', 'delibird', id='single_pokemon'),
+        pytest.param("Blaine's Moltres", 'moltres', id='trainer_owned_pokemon'),
+    ],
+)
+def test_view_items_shows_pokemon_sprite(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    name: str,
+    sprite: str,
+) -> None:
+    db_session.add(item_factory.get(name=name))
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert f'/static/img/sprites/{sprite}.png' in response.text
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        pytest.param('Booster Box', id='not_a_pokemon'),
+        pytest.param('Pikachu, Raichu', id='multiple_pokemon'),
+    ],
+)
+def test_view_items_shows_no_sprite(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    name: str,
+) -> None:
+    db_session.add(item_factory.get(name=name))
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert '/static/img/sprites/' not in response.text
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(20.87, '20.9%', id='rounds_to_one_decimal'),
+        pytest.param(9999.9, '9999.9%', id='upper_limit'),
+        pytest.param(1604300.0, '9999.9%', id='above_upper_limit_clamped'),
+        pytest.param(9999.96, '9999.9%', id='rounds_above_upper_limit_clamped'),
+        pytest.param(-999.9, '-999.9%', id='lower_limit'),
+        pytest.param(-1500.0, '-999.9%', id='below_lower_limit_clamped'),
+        pytest.param(-0.04, '0.0%', id='negative_rounding_to_zero_has_no_sign'),
+    ],
+)
+def test_format_net_percent(value: float | None, expected: str) -> None:
+    assert routers.format_net_percent(value) == expected
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(33.333, '33.3%', id='rounds_to_one_decimal'),
+        pytest.param(66.67, '66.7%', id='rounds_up'),
+        pytest.param(100.0, '100.0%', id='whole_number_keeps_decimal'),
+    ],
+)
+def test_format_percent(value: float | None, expected: str) -> None:
+    assert routers.format_percent(value) == expected
+
+
+@pytest.mark.parametrize(
+    ('language', 'expected'),
+    [
+        pytest.param(None, '', id='none'),
+        pytest.param(item_enums.Language.ENGLISH, '🇬🇧', id='english'),
+        pytest.param(item_enums.Language.CHINESE_TRADITIONAL, '🇹🇼', id='chinese_traditional'),
+        pytest.param(item_enums.Language.SPANISH, '🇪🇸', id='spanish'),
+        pytest.param(item_enums.Language.LATIN_AMERICAN, '🇲🇽', id='latin_american'),
+    ],
+)
+def test_format_language_flag(language: item_enums.Language | None, expected: str) -> None:
+    assert routers.format_language_flag(language) == expected
+
+
+def test_language_flags_covers_every_language() -> None:
+    assert set(routers.LANGUAGE_FLAGS) == set(item_enums.Language)

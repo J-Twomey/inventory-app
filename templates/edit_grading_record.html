@@ -1,41 +1,47 @@
 {% extends 'base.html' %}
+{% import 'macros/ui.html' as ui %}
 
-{% block title %}Edit Grading Record{% endblock %}
+{% block title %}Edit grading record{% endblock %}
+{% block heading %}{{ record.original_item.name }} <span class="heading-id">sub #{{ record.submission_number }}</span>{% endblock %}
+{% block theme %}gray{% endblock %}
+
+{% block crumb %}<a class="crumb" href="/grading_records_view">← Grading Records</a>{% endblock %}
 
 {% block content %}
-<h1>Grading Record Edit</h1>
-<div>
-  <a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
-  <a href="/grading_records_view" class="btn btn-blue btn-small margin-bottom-20 inline">Back To Grading Records View Page</a>
-</div>
+  {% if error_message %}
+    <div class="error-message form-narrow">{{ error_message }}</div>
+  {% endif %}
 
-<form method="post"
-  id="edit-grading-record-form"
-  action="/grading_record_edit/{{ record.id }}"
-  data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}"
->
-  <label>Item ID:</label>
-  <input type="number" name="item_id" value="{{ record.item_id }}"><br><br>
-  <label>Submission Number:</label>
-  <!-- Display only: the edit endpoint has never accepted submission_number changes, and with
-       the form now bound to GradingRecordUpdate (extra='forbid') submitting it would 422 -->
-  <input type="number" value="{{ record.submission_number }}" disabled><br><br>
-  <label>Grading Fee:</label>
-  <input type="number" name="grading_fee" value="{{ record.grading_fee }}"><br><br>
-  <label>Grade:</label>
-  <input type="number" name="grade" step="0.5" value="{{ record.grade }}"><br><br>
-  <label>Cert</label>
-  <input type="number" name="cert" value="{{ record.cert }}"><br><br>
-  <label>Cracked:</label>
-  <input type="checkbox" name="is_cracked" {% if record.is_cracked %}checked{% endif %}><br><br>
-  <button type="submit">Save Changes</button>
-</form>
+  <form method="post"
+    id="edit-grading-record-form"
+    action="/grading_record_edit/{{ record.id }}"
+    class="form-stack form-narrow"
+    data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}"
+  >
+    <section class="card">
+      <h2 class="card-title">Grading record</h2>
+      <div class="card-fields-2">
+        {{ ui.text_field('Item ID', 'item_id', record.item_id, type='number') }}
+        {# Display only: the edit endpoint doesn't accept submission_number, and GradingRecordUpdate (extra='forbid') would reject it #}
+        <div class="field">
+          <label class="lab" for="f-submission-number">Submission number</label>
+          <input class="in" id="f-submission-number" type="number" value="{{ record.submission_number }}" disabled>
+        </div>
+        {{ ui.text_field('Grading fee ¥', 'grading_fee', record.grading_fee, type='number') }}
+        {{ ui.text_field('Grade', 'grade', record.grade, type='number', step='0.5') }}
+        {{ ui.text_field('Cert', 'cert', record.cert, type='number') }}
+        <div class="field field-checks">
+          {{ ui.check_field('Cracked', 'is_cracked', record.is_cracked) }}
+        </div>
+      </div>
+    </section>
+    <div class="form-actions">
+      <a href="/grading_records_view" class="btn btn-link">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+  </form>
+{% endblock %}
 
-{% if error_message %}
-  <div class="error-message" style="color: red; margin-top: 1em;">
-    {{ error_message }}
-  </div>
-{% endif %}
-
-<script type="module" src="/static/js/pages/edit_grading_record.js"></script>
+{% block scripts %}
+  <script type="module" src="/static/js/pages/edit_grading_record.js"></script>
 {% endblock %}

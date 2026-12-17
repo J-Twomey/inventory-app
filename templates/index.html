@@ -1,25 +1,29 @@
 {% extends 'base.html' %}
 
-{% block title %}Index{% endblock %}
+{% block title %}Inventory{% endblock %}
+
+{% block crumb %}{% endblock %}
 
 {% block content %}
+  {% set sections = [
+    ('Items', 'yellow', '/items_view', '/add_item'),
+    ('Submissions', 'green', '/submissions_summary_view', '/add_submission'),
+    ('Grading Records', 'gray', '/grading_records_view', none),
+    ('Refunds', 'pink', '/refunds_view', '/add_refund'),
+    ('Remunerations', 'lilac', '/remunerations_view', '/add_remuneration'),
+    ('Expenses', 'peach', '/expenses_view', '/add_expense'),
+  ] %}
   <div class="landing-grid">
-    <a href="/items_view" class="btn btn-blue btn-large">Items</a>
-    <a href="/add_item" class="btn btn-green btn-large">Add Item</a>
-
-    <a href="/submissions_summary_view" class="btn btn-blue btn-large">Submissions</a>
-    <a href="/add_submission" class="btn btn-green btn-large">Add Submission</a>
-
-    <a href="/grading_records_view" class="btn btn-blue btn-large">Grading Records</a>
-    <span></span>
-
-    <a href="/refunds_view" class="btn btn-blue btn-large">Refunds</a>
-    <a href="/add_refund" class="btn btn-green btn-large">Add Refund</a>
-
-    <a href="/remunerations_view" class="btn btn-blue btn-large">Remunerations</a>
-    <a href="/add_remuneration" class="btn btn-green btn-large">Add Remuneration</a>
-
-    <a href="/expenses_view" class="btn btn-blue btn-large">Expenses</a>
-    <a href="/add_expense" class="btn btn-green btn-large">Add Expense</a>
+    {% for title, theme, view_url, add_url in sections %}
+      <section class="landing-card" data-theme="{{ theme }}">
+        <h2>{{ title }}</h2>
+        <div class="page-actions">
+          <a href="{{ view_url }}" class="btn btn-primary">View</a>
+          {% if add_url %}
+            <a href="{{ add_url }}" class="btn">+ Add</a>
+          {% endif %}
+        </div>
+      </section>
+    {% endfor %}
   </div>
 {% endblock %}

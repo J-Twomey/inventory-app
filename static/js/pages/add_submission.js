@@ -61,29 +61,8 @@ function setupRow(row) {
 
 // Function to create a new table row
 function createRow() {
-  const newRow = document.createElement('tr');
-  newRow.innerHTML = `
-    <td>
-      <button type="button" class="open-item-search">Select</button>
-    </td>
-    <td>
-      <input type="number" name="item_ids" class="item-id-input" required>
-    </td>
-    <td class="item-name"></td>
-    <td class="item-set"></td>
-    <td class="item-type"></td>
-    <td class="item-language"></td>
-    <td class="item-intent"></td>
-    <td class="item-purchase-date"></td>
-    <td class="item-purchase-price"></td>
-    <td class="item-status"></td>
-    <td class="item-qualifiers"></td>
-    <td class="item-details"></td>
-    <td class="functions-col">
-      <button type="button" class="insert-row-btn">↑</button>
-      <button type="button" class="delete-row-btn">Del</button>
-    </td>
-  `;
+  const template = document.getElementById('submission-row-template');
+  const newRow = template.content.querySelector('tr').cloneNode(true);
   setupRow(newRow);
   return newRow;
 }
@@ -182,7 +161,7 @@ document.addEventListener('click', async (e) => {
 
   const response = await fetch('/items_lookup?selection_mode=1');
   content.innerHTML = await response.text();
-  initDetailsToggle(content);
+  initDetailsToggle();
   dialog.showModal();
 });
 
