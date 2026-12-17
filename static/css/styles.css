@@ -757,6 +757,36 @@ select.in {
   background: var(--head-alt);
 }
 
+/* The totals sit outside the table's border, so the bar gets a matching transparent border and
+   its cells keep their transparent borders, keeping every total lined up over its column */
+.totals-bar {
+  border: var(--line);
+  border-color: transparent;
+  border-bottom: 0;
+}
+
+.totals-table td {
+  padding: 4px 3px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.totals-table td:not(.has-total) {
+  box-shadow: none;
+}
+
+.totals-table td.has-total {
+  background: var(--head);
+  border-radius: 6px 6px 0 0;
+  box-shadow: inset 2px 2px 0 var(--ink), inset -2px 0 0 var(--ink);
+}
+
+.totals-table td.has-total.grp-alt {
+  background: var(--head-alt);
+}
+
 .th-group {
   display: block;
   font-size: 10px;

@@ -692,7 +692,7 @@ def test_grading_record_is_newest_for_item(
 @pytest.mark.parametrize(
     ('selling_platform', 'expected_currency'),
     [
-        pytest.param(None, item_enums.SaleCurrency.USD, id='no_platform'),
+        pytest.param(None, None, id='no_platform'),
         pytest.param(item_enums.SellingPlatform.EBAY, item_enums.SaleCurrency.USD, id='ebay'),
         pytest.param(
             item_enums.SellingPlatform.MERCARI, item_enums.SaleCurrency.JPY, id='mercari'
@@ -702,7 +702,7 @@ def test_grading_record_is_newest_for_item(
 def test_item_sale_currency(
     item_factory: ItemFactory,
     selling_platform: item_enums.SellingPlatform | None,
-    expected_currency: item_enums.SaleCurrency,
+    expected_currency: item_enums.SaleCurrency | None,
 ) -> None:
     item = item_factory.get(selling_platform=selling_platform)
     assert item.sale_currency == expected_currency

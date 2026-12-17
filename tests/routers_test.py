@@ -26,6 +26,7 @@ from .conftest import (
     closed_item,
     column_values,
     form_field_names,
+    totals_row,
 )
 
 
@@ -1882,6 +1883,35 @@ def test_view_items_shows_jpy_sale_in_yen(
     response = client.get('/items_view')
     assert '¥5,500' in response.text
     assert '$5,500.00' not in response.text
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_view_items_shows_totals_for_all_items(
+    client: TestClient,
+) -> None:
+    response = client.get('/items_view', params={'show_limit': 1})
+
+    row = totals_row(response.text)
+    for total in ('¥3,000', '¥6,200', '$100.00', '¥12,000', '¥10,000', '500.0%'):
+        assert total in row
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_view_items_shows_totals_for_search_results_only(
+    client: TestClient,
+) -> None:
+    response = client.get('/items_view', params={'name': 'Alpha'})
+
+    row = totals_row(response.text)
+    for total in ('¥1,000', '¥3,000', '¥4,200'):
+        assert total in row
+    assert '¥6,200' not in row
+    assert '¥12,000' not in row
+
+
+def test_items_lookup_shows_no_totals(client: TestClient) -> None:
+    response = client.get('/items_lookup')
+    assert 'totals-table' not in response.text
 
 
 @pytest.mark.parametrize(

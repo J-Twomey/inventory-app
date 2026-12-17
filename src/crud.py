@@ -3,6 +3,7 @@ from datetime import date
 
 from sqlalchemy import (
     and_,
+    case,
     desc,
     func,
     select,
@@ -14,8 +15,11 @@ from .database import Base
 from .item_enums import (
     GradingCompany,
     Intent,
+    SaleCurrency,
+    SellingPlatform,
     Status,
 )
+from .item_totals import ItemTotals
 from .models import (
     Expense,
     GradingRecord,
@@ -106,6 +110,31 @@ def get_newest_items(
 
 def get_total_number_of_items(db: Session) -> int:
     return db.query(Item).count()
+
+
+def get_item_totals(db: Session) -> ItemTotals:
+    usd_platforms = [p for p in SellingPlatform if p.sale_currency == SaleCurrency.USD]
+    sold_in_usd = Item.selling_platform.in_(usd_platforms)
+    row = db.execute(
+        select(
+            func.coalesce(func.sum(Item.purchase_price), 0),
+            func.coalesce(func.sum(Item.total_grading_fees), 0),
+            func.coalesce(func.sum(Item.total_cost), 0),
+            func.coalesce(func.sum(Item.return_jpy), 0),
+            func.coalesce(func.sum(Item.net_jpy), 0),
+            func.coalesce(func.sum(case((Item.net_jpy.is_not(None), Item.total_cost))), 0),
+            func.coalesce(func.sum(case((sold_in_usd, Item.sale_total))), 0),
+        ),
+    ).one()
+    return ItemTotals(
+        purchase_price=int(row[0]),
+        grading_fees=int(row[1]),
+        total_cost=int(row[2]),
+        return_jpy=int(row[3]),
+        net_jpy=int(row[4]),
+        sold_cost=int(row[5]),
+        sale_total_usd=round(row[6], 2),
+    )
 
 
 def delete_item_by_id(

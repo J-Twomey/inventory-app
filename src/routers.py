@@ -44,6 +44,7 @@ from .crud import (
     get_expense,
     get_grading_record,
     get_item,
+    get_item_totals,
     get_max_sub_number,
     get_newest_expenses,
     get_newest_grading_records,
@@ -79,6 +80,7 @@ from .item_enums import (
     SellingPlatform,
     Status,
 )
+from .item_totals import sum_item_totals
 from .models import Item
 from .parsers import parse_submission_update_field
 from .schemas import (
@@ -138,10 +140,12 @@ def view_items(
     }
     if not search_values:
         num_results = get_total_number_of_items(db)
+        totals = get_item_totals(db)
         items = get_newest_items(db, skip=skip, limit=show_limit)
     else:
         items = search_for_items(db, search_data)
         num_results = len(items)
+        totals = sum_item_totals(items)
         items = slice_items(items, skip, show_limit)
 
     prev_url, next_url = generate_page_urls(
@@ -155,6 +159,7 @@ def view_items(
         'items_view.html',
         {
             'items': items,
+            'totals': totals,
             'form_data': search_data,
             'qualifier_enum': Qualifier,
             'category_enum': Category,

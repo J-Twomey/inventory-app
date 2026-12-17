@@ -141,12 +141,9 @@ class ItemCreate(ItemBase):
 
     @model_validator(mode='after')
     def exchange_rate_matches_sale_currency(self) -> Self:
-        if self.jpy_exchange_rate is None:
+        if self.jpy_exchange_rate is None or self.selling_platform is None:
             return self
-        if self.selling_platform is None:
-            currency = SaleCurrency.USD
-        else:
-            currency = self.selling_platform.sale_currency
+        currency = self.selling_platform.sale_currency
         if currency == SaleCurrency.JPY and self.jpy_exchange_rate != 1:
             raise ValueError(
                 f'Items sold in JPY must have an exchange rate of 1 '

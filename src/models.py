@@ -300,10 +300,9 @@ class Item(Base):
         )
 
     @property
-    def sale_currency(self) -> SaleCurrency:
-        # Items without a selling platform predate JPY sales, so were all sold in USD
+    def sale_currency(self) -> SaleCurrency | None:
         if self.selling_platform is None:
-            return SaleCurrency.USD
+            return None
         return self.selling_platform.sale_currency
 
     @hybrid_property

@@ -221,6 +221,22 @@
 {% endmacro %}
 
 
+{# A row of totals above a table, outside its border. totals lines up with columns (none for no
+   total); the cells copy the table's column widths and classes so they sit over their columns. #}
+{% macro table_totals(columns, totals, table_classes) %}
+  <div class="totals-bar">
+    <table class="{{ table_classes }} totals-table">
+      <tr>
+        {% for label, group, cls in columns %}
+          {% set value = totals[loop.index0] %}
+          <td class="{{ cls }}{{ ' has-total' if value is not none }}">{{ value if value is not none }}</td>
+        {% endfor %}
+      </tr>
+    </table>
+  </div>
+{% endmacro %}
+
+
 {% macro table_head(columns) %}
   {# columns: list of (label, group, classes); group shows as a small label above the heading.
      A label given as a list of lines takes the group's place, so it should have no group. #}

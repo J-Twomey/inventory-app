@@ -10,6 +10,10 @@ from src import (
     models,
     schemas,
 )
+from src.item_totals import (
+    ItemTotals,
+    sum_item_totals,
+)
 
 from .conftest import (
     ExpenseCreateFactory,
@@ -46,6 +50,7 @@ def test_create_item_all_nullables_provided(
     item = item_create_factory.get(
         qualifiers=[item_enums.Qualifier.UNLIMITED],
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         details='Mint',
         purchase_grading_company=item_enums.GradingCompany.PSA,
         purchase_grade=10.0,
@@ -206,6 +211,52 @@ def test_get_total_number_of_items(
 
     result = crud.get_total_number_of_items(db_session)
     assert result == len(items)
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_get_item_totals(
+    db_session: Session,
+) -> None:
+    assert crud.get_item_totals(db_session) == ItemTotals(
+        purchase_price=3000,
+        grading_fees=3000,
+        total_cost=6200,
+        return_jpy=12000,
+        net_jpy=10000,
+        sold_cost=2000,
+        sale_total_usd=100.0,
+    )
+
+
+def test_get_item_totals_no_items(db_session: Session) -> None:
+    assert crud.get_item_totals(db_session) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
+
+
+def test_sum_item_totals_matches_get_item_totals(
+    db_session: Session,
+    items_for_totals: list[models.Item],
+) -> None:
+    assert sum_item_totals(items_for_totals) == crud.get_item_totals(db_session)
+
+
+@pytest.mark.parametrize(
+    ('selling_platform', 'expected'),
+    [
+        pytest.param(item_enums.SellingPlatform.EBAY, 150.5, id='usd_platform'),
+        pytest.param(item_enums.SellingPlatform.MERCARI, 0.0, id='jpy_platform_excluded'),
+    ],
+)
+def test_get_item_totals_sale_total_usd(
+    db_session: Session,
+    item_factory: ItemFactory,
+    selling_platform: item_enums.SellingPlatform,
+    expected: float,
+) -> None:
+    item = item_factory.get(selling_platform=selling_platform, sale_total=150.5)
+    db_session.add(item)
+    db_session.flush()
+
+    assert crud.get_item_totals(db_session).sale_total_usd == expected
 
 
 def test_delete_item_by_id_success(

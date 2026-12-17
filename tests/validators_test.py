@@ -265,6 +265,7 @@ def test_check_item_can_return_to_submitted_ng_populated_fields(
 def test_check_item_valid_after_update_ok(item_factory: ItemFactory) -> None:
     item = item_factory.get(
         status=item_enums.Status.LISTED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         intent=item_enums.Intent.SELL,
         list_price=10.0,
         list_type=item_enums.ListingType.FIXED,
@@ -279,6 +280,29 @@ def test_check_item_valid_after_update_ok(item_factory: ItemFactory) -> None:
         jpy_exchange_rate=140.0,
     )
     validators.check_item_valid_after_update(item, update)
+
+
+def test_check_item_valid_after_update_removing_selling_platform_from_closed_item(
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(
+        status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        intent=item_enums.Intent.SELL,
+        list_price=10.0,
+        list_type=item_enums.ListingType.FIXED,
+        list_date=date(2025, 6, 1),
+        sale_total=20.0,
+        sale_date=date(2025, 6, 2),
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=140.0,
+    )
+    update = ItemUpdate(selling_platform=None)
+    with pytest.raises(
+        ValueError, match=r"requires the following missing fields: \['selling_platform'\]"
+    ):
+        validators.check_item_valid_after_update(item, update)
 
 
 def test_check_item_valid_after_update_stale_listing_fields(item_factory: ItemFactory) -> None:
@@ -300,6 +324,7 @@ def test_check_item_valid_after_update_stale_listing_fields(item_factory: ItemFa
 def test_check_item_valid_after_update_date_conflict(item_factory: ItemFactory) -> None:
     item = item_factory.get(
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         intent=item_enums.Intent.SELL,
         list_price=10.0,
         list_type=item_enums.ListingType.FIXED,
