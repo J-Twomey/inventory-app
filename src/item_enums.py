@@ -54,6 +54,7 @@ class Status(Enum):
     def required_fields(self) -> list[str]:
         mapping = {
             Status.CLOSED: [
+                'selling_platform',
                 'sale_total',
                 'sale_date',
                 'shipping',

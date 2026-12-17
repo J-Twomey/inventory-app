@@ -128,6 +128,7 @@ def test_item_create_sale_date_not_before_list_date(
     item_create_factory.get(
         purchase_date=date(2025, 5, 5),
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         list_date=date(2025, 5, 6),
         list_price=1.0,
         list_type=item_enums.ListingType.FIXED,
@@ -144,6 +145,7 @@ def test_item_create_sale_date_before_list_date(item_create_factory: ItemCreateF
         item_create_factory.get(
             purchase_date=date(2025, 5, 5),
             status=item_enums.Status.CLOSED,
+            selling_platform=item_enums.SellingPlatform.EBAY,
             list_date=date(2025, 5, 6),
             list_price=1.0,
             list_type=item_enums.ListingType.FIXED,
@@ -198,6 +200,7 @@ def test_check_required_fields_based_on_status_no_error(
     item_create_factory.get(
         purchase_date=date(2025, 5, 5),
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         list_date=date(2025, 5, 6),
         list_price=1.0,
         list_type=item_enums.ListingType.FIXED,
@@ -216,6 +219,7 @@ def test_check_required_fields_based_on_status_error_case(
         item_create_factory.get(
             purchase_date=date(2025, 5, 5),
             status=item_enums.Status.CLOSED,
+            selling_platform=item_enums.SellingPlatform.EBAY,
             list_date=date(2025, 5, 6),
             list_price=1.0,
             list_type=item_enums.ListingType.FIXED,
@@ -227,6 +231,27 @@ def test_check_required_fields_based_on_status_error_case(
         )
     error_msg = e.value.errors()[0]['msg']
     assert "Status CLOSED requires the following missing fields: ['sale_total']" in error_msg
+
+
+def test_check_required_fields_based_on_status_closed_requires_selling_platform(
+    item_create_factory: ItemCreateFactory,
+) -> None:
+    with pytest.raises(ValidationError) as e:
+        item_create_factory.get(
+            purchase_date=date(2025, 5, 5),
+            status=item_enums.Status.CLOSED,
+            selling_platform=None,
+            list_date=date(2025, 5, 6),
+            list_price=1.0,
+            list_type=item_enums.ListingType.FIXED,
+            sale_date=date(2025, 5, 6),
+            sale_total=1.0,
+            shipping=0.0,
+            sale_fee=0.0,
+            jpy_exchange_rate=100,
+        )
+    error_msg = e.value.errors()[0]['msg']
+    assert "Status CLOSED requires the following missing fields: ['selling_platform']" in error_msg
 
 
 def test_check_required_null_fields_based_on_status_no_error(
@@ -282,6 +307,7 @@ def test_appropriate_listing_type_no_error_is_closed(
     item_create_factory.get(
         purchase_date=date(2025, 5, 5),
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         list_type=item_enums.ListingType.AUCTION,
         list_date=date(2025, 5, 6),
         list_price=1.0,
@@ -328,6 +354,7 @@ def test_appropriate_group_discount_no_error(item_create_factory: ItemCreateFact
     item_create_factory.get(
         purchase_date=date(2025, 5, 5),
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         intent=item_enums.Intent.SELL,
         list_type=item_enums.ListingType.AUCTION,
         list_date=date(2025, 5, 6),
@@ -352,49 +379,45 @@ def test_appropriate_group_discount_error(item_create_factory: ItemCreateFactory
         )
 
 
-def test_appropriate_audit_target_no_error(item_create_factory: ItemCreateFactory) -> None:
-    item_create_factory.get(
+def test_audit_target_allowed_in_storage(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
         status=item_enums.Status.VAULT,
         audit_target=True,
     )
+    assert item.audit_target is True
 
 
-def test_appropriate_audit_target_listing_error(item_create_factory: ItemCreateFactory) -> None:
-    with pytest.raises(
-        ValidationError,
-        match='Item assigned as an audit target can not be listed or closed',
-    ):
-        item_create_factory.get(
-            purchase_date=date(2025, 5, 5),
-            status=item_enums.Status.LISTED,
-            intent=item_enums.Intent.SELL,
-            list_type=item_enums.ListingType.AUCTION,
-            list_date=date(2025, 5, 6),
-            selling_platform=item_enums.SellingPlatform.EBAY,
-            list_price=1.0,
-            audit_target=True,
-        )
+def test_audit_target_allowed_when_listed(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
+        purchase_date=date(2025, 5, 5),
+        status=item_enums.Status.LISTED,
+        intent=item_enums.Intent.SELL,
+        list_type=item_enums.ListingType.AUCTION,
+        list_date=date(2025, 5, 6),
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        list_price=1.0,
+        audit_target=True,
+    )
+    assert item.audit_target is True
 
 
-def test_appropriate_audit_target_closed_error(item_create_factory: ItemCreateFactory) -> None:
-    with pytest.raises(
-        ValidationError,
-        match='Item assigned as an audit target can not be listed or closed',
-    ):
-        item_create_factory.get(
-            purchase_date=date(2025, 5, 5),
-            status=item_enums.Status.CLOSED,
-            intent=item_enums.Intent.SELL,
-            list_type=item_enums.ListingType.AUCTION,
-            list_date=date(2025, 5, 6),
-            list_price=1.0,
-            sale_date=date(2025, 5, 6),
-            sale_total=1.0,
-            sale_fee=0.1,
-            shipping=0.1,
-            jpy_exchange_rate=150.0,
-            audit_target=True,
-        )
+def test_audit_target_allowed_when_closed(item_create_factory: ItemCreateFactory) -> None:
+    item = item_create_factory.get(
+        purchase_date=date(2025, 5, 5),
+        status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        intent=item_enums.Intent.SELL,
+        list_type=item_enums.ListingType.AUCTION,
+        list_date=date(2025, 5, 6),
+        list_price=1.0,
+        sale_date=date(2025, 5, 6),
+        sale_total=1.0,
+        sale_fee=0.1,
+        shipping=0.1,
+        jpy_exchange_rate=150.0,
+        audit_target=True,
+    )
+    assert item.audit_target is True
 
 
 def test_appropriate_status_based_on_intent_no_error(
@@ -679,12 +702,11 @@ def test_item_search_parses_selling_platform(platform: item_enums.SellingPlatfor
     [
         pytest.param(item_enums.SellingPlatform.MERCARI, 1.0, id='jpy_sale_rate_1'),
         pytest.param(item_enums.SellingPlatform.EBAY, 150.0, id='usd_sale'),
-        pytest.param(None, 150.0, id='no_platform_usd_sale'),
     ],
 )
 def test_exchange_rate_matches_sale_currency_ok(
     item_create_factory: ItemCreateFactory,
-    selling_platform: item_enums.SellingPlatform | None,
+    selling_platform: item_enums.SellingPlatform,
     jpy_exchange_rate: float,
 ) -> None:
     item_create_factory.get(
@@ -716,17 +738,11 @@ def test_exchange_rate_matches_sale_currency_ok(
             'Items sold in USD cannot have an exchange rate of 1',
             id='usd_sale_with_rate_1',
         ),
-        pytest.param(
-            None,
-            1.0,
-            'Items sold in USD cannot have an exchange rate of 1',
-            id='no_platform_with_rate_1',
-        ),
     ],
 )
 def test_exchange_rate_matches_sale_currency_rejected(
     item_create_factory: ItemCreateFactory,
-    selling_platform: item_enums.SellingPlatform | None,
+    selling_platform: item_enums.SellingPlatform,
     jpy_exchange_rate: float,
     match: str,
 ) -> None:

@@ -1,0 +1,36 @@
+{% set filter_labels = {
+  'name': 'Name', 'set_name': 'Set', 'details': 'Details', 'category': 'Type',
+  'language': 'Language', 'intent': 'Intent', 'status': 'Status',
+  'object_variant': 'Object variant', 'group_discount': 'Group discount',
+  'audit_target': 'Audit target', 'grading_company': 'Company', 'grade': 'Grade',
+  'cert': 'Cert', 'total_grading_fees': 'Grading fees', 'qualifiers': 'Qualifier',
+  'no_qualifiers': 'No qualifiers', 'purchase_date': 'Purchased',
+  'purchase_price': 'Purchase price', 'total_cost': 'Total cost', 'list_date': 'Listed',
+  'list_type': 'List type', 'selling_platform': 'Platform', 'sale_date': 'Sold',
+  'sale_total': 'Sale total', 'return_jpy': 'Return ¥', 'net_jpy': 'Net ¥',
+  'net_percent': 'Net %', 'cracked_from_purchase': 'Cracked from purchase',
+} %}
+{% set ignored_params = ('show_limit', 'skip', 'selection_mode') %}
+{% set params = request.query_params.multi_items() %}
+{% for key, value in params if key not in ignored_params and value %}
+  {% set base_key = key[:-4] if key[-4:] in ('_min', '_max') else key %}
+  {% if key.endswith('_min') %}
+    {% set shown = '≥ ' ~ value %}
+  {% elif key.endswith('_max') %}
+    {% set shown = '≤ ' ~ value %}
+  {% elif value in ('true', 'false') %}
+    {% set shown = 'Yes' if value == 'true' else 'No' %}
+  {% elif value.isupper() %}
+    {% set shown = value.replace('_', ' ').title() %}
+  {% else %}
+    {% set shown = value %}
+  {% endif %}
+  {% set remaining = [] %}
+  {% for pair in params if pair[0] != 'skip' and pair != (key, value) %}
+    {% set _ = remaining.append(pair) %}
+  {% endfor %}
+  <span class="filter-chip">
+    <span><b>{{ filter_labels.get(base_key, base_key) }}:</b> {{ shown }}</span>
+    <a href="{{ request.url.path }}?{{ remaining | urlencode }}" aria-label="Remove {{ filter_labels.get(base_key, base_key) }} filter">×</a>
+  </span>
+{% endfor %}

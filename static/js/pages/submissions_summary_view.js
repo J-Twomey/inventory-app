@@ -20,9 +20,6 @@ function showInlineError(cell, message) {
 
 // Keeps the cell shading in step with an edited value, matching what a page reload would render
 function applyDateCellStyle(cell, value) {
-  if (cell.dataset.type !== 'date') return;
-
-  cell.classList.toggle('gray', value === '');
   const filledClass = cell.dataset.filledClass;
   if (filledClass) cell.classList.toggle(filledClass, value !== '');
 }
@@ -65,46 +62,53 @@ document.addEventListener('DOMContentLoaded', () => {
       cell.appendChild(input);
       input.focus();
 
-    const save = () => {
-      const newValue = input.value;
+      let cancelled = false;
 
-      setTimeout(() => {
-        cell.textContent = newValue;
-      }, 0);
-      applyDateCellStyle(cell, newValue);
+      const save = () => {
+        if (cancelled) return;
+        const newValue = input.value;
 
-      if (newValue !== oldValue) {
-        fetch(window.location.origin + '/submissions_summary_edit', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            submission_id: cell.dataset.id,
-            field: cell.dataset.field,
-            value: newValue
+        setTimeout(() => {
+          cell.textContent = newValue;
+        }, 0);
+        applyDateCellStyle(cell, newValue);
+
+        if (newValue !== oldValue) {
+          fetch(window.location.origin + '/submissions_summary_edit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              submission_id: cell.dataset.id,
+              field: cell.dataset.field,
+              value: newValue
+            })
           })
-        })
-        .then(res => {
-          return res.json();
-        })
-        .then(data => {
-          if (!data.success) {
+          .then(res => {
+            return res.json();
+          })
+          .then(data => {
+            if (!data.success) {
+              cell.textContent = oldValue;
+              applyDateCellStyle(cell, oldValue);
+              showInlineError(cell, data.error_message);
+            }
+          })
+          .catch(() => {
             cell.textContent = oldValue;
             applyDateCellStyle(cell, oldValue);
-            showInlineError(cell, data.error_message);
-          }
-        })
-        .catch(() => {
-          cell.textContent = oldValue;
-          applyDateCellStyle(cell, oldValue);
-          showInlineError(cell, 'Could not reach the server - change was not saved');
-        })
-      }
-    };
+            showInlineError(cell, 'Could not reach the server - change was not saved');
+          })
+        }
+      };
 
       input.addEventListener('blur', save);
       input.addEventListener('keydown', e => {
         if (e.key === 'Enter') input.blur();
-        if (e.key === 'Escape') cell.textContent = oldValue;
+        if (e.key === 'Escape') {
+          // Removing the input fires blur, so mark the edit cancelled before save runs
+          cancelled = true;
+          cell.textContent = oldValue;
+        }
       });
     });
   });

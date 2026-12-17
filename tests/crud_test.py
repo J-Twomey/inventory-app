@@ -10,6 +10,10 @@ from src import (
     models,
     schemas,
 )
+from src.item_totals import (
+    ItemTotals,
+    sum_item_totals,
+)
 
 from .conftest import (
     ExpenseCreateFactory,
@@ -46,6 +50,7 @@ def test_create_item_all_nullables_provided(
     item = item_create_factory.get(
         qualifiers=[item_enums.Qualifier.UNLIMITED],
         status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
         details='Mint',
         purchase_grading_company=item_enums.GradingCompany.PSA,
         purchase_grade=10.0,
@@ -137,8 +142,8 @@ def test_get_newest_items_return_all_items(
     result_ids = [r.id for r in result]
     result_names = [r.name for r in result]
     assert len(result) == len(item_names)
-    assert result_ids == ids
-    assert result_names == item_names
+    assert result_ids == ids[::-1]
+    assert result_names == item_names[::-1]
 
 
 def test_get_newest_items_skip_newest_item(
@@ -155,8 +160,8 @@ def test_get_newest_items_skip_newest_item(
     result_ids = [r.id for r in result]
     result_names = [r.name for r in result]
     assert len(result) == len(item_names) - 1
-    assert result_ids == ids[:-1]
-    assert result_names == item_names[:-1]
+    assert result_ids == ids[-2::-1]
+    assert result_names == item_names[-2::-1]
 
 
 def test_get_newest_items_take_multiple_items(
@@ -173,8 +178,8 @@ def test_get_newest_items_take_multiple_items(
     result_ids = [r.id for r in result]
     result_names = [r.name for r in result]
     assert len(result) == len(item_names) - 1
-    assert result_ids == ids[1:]
-    assert result_names == item_names[1:]
+    assert result_ids == ids[:0:-1]
+    assert result_names == item_names[:0:-1]
 
 
 def test_get_newest_items_skip_all_items(
@@ -206,6 +211,52 @@ def test_get_total_number_of_items(
 
     result = crud.get_total_number_of_items(db_session)
     assert result == len(items)
+
+
+@pytest.mark.usefixtures('items_for_totals')
+def test_get_item_totals(
+    db_session: Session,
+) -> None:
+    assert crud.get_item_totals(db_session) == ItemTotals(
+        purchase_price=3000,
+        grading_fees=3000,
+        total_cost=6200,
+        return_jpy=12000,
+        net_jpy=10000,
+        sold_cost=2000,
+        sale_total_usd=100.0,
+    )
+
+
+def test_get_item_totals_no_items(db_session: Session) -> None:
+    assert crud.get_item_totals(db_session) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
+
+
+def test_sum_item_totals_matches_get_item_totals(
+    db_session: Session,
+    items_for_totals: list[models.Item],
+) -> None:
+    assert sum_item_totals(items_for_totals) == crud.get_item_totals(db_session)
+
+
+@pytest.mark.parametrize(
+    ('selling_platform', 'expected'),
+    [
+        pytest.param(item_enums.SellingPlatform.EBAY, 150.5, id='usd_platform'),
+        pytest.param(item_enums.SellingPlatform.MERCARI, 0.0, id='jpy_platform_excluded'),
+    ],
+)
+def test_get_item_totals_sale_total_usd(
+    db_session: Session,
+    item_factory: ItemFactory,
+    selling_platform: item_enums.SellingPlatform,
+    expected: float,
+) -> None:
+    item = item_factory.get(selling_platform=selling_platform, sale_total=150.5)
+    db_session.add(item)
+    db_session.flush()
+
+    assert crud.get_item_totals(db_session).sale_total_usd == expected
 
 
 def test_delete_item_by_id_success(
@@ -252,6 +303,18 @@ def test_search_for_items_no_filters(
     search_params = schemas.ItemSearch()
     result = crud.search_for_items(db_session, search_params)
     assert len(result) == len(item_names)
+
+
+def test_search_for_items_returns_newest_first(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    items = [item_factory.get(name='one', idx=i) for i in range(3)]
+    db_session.add_all(items)
+    db_session.flush()
+
+    result = crud.search_for_items(db_session, schemas.ItemSearch(name='one'))
+    assert [r.id for r in result] == [2, 1, 0]
 
 
 def test_search_for_items_simple_case(
@@ -1507,7 +1570,7 @@ def test_get_refund_no_refund(
     assert crud.get_refund(db_session, refund.id + 1) is None
 
 
-def test_get_newest_refunds_returns_in_ascending_date_order(
+def test_get_newest_refunds_returns_in_descending_date_order(
     db_session: Session,
     refund_factory: RefundFactory,
 ) -> None:
@@ -1519,7 +1582,7 @@ def test_get_newest_refunds_returns_in_ascending_date_order(
     db_session.flush()
 
     result = crud.get_newest_refunds(db_session)
-    assert [r.refund_date for r in result] == sorted(refund_dates)
+    assert [r.refund_date for r in result] == sorted(refund_dates, reverse=True)
 
 
 def test_get_newest_refunds_orders_same_date_by_id(
@@ -1531,7 +1594,7 @@ def test_get_newest_refunds_orders_same_date_by_id(
     db_session.flush()
 
     result = crud.get_newest_refunds(db_session)
-    assert [r.id for r in result] == [1, 2, 3]
+    assert [r.id for r in result] == [3, 2, 1]
 
 
 def test_get_newest_refunds_skip(
@@ -1546,7 +1609,7 @@ def test_get_newest_refunds_skip(
     db_session.flush()
 
     result = crud.get_newest_refunds(db_session, skip=1)
-    assert [r.refund_date for r in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+    assert [r.refund_date for r in result] == [date(2026, 2, 1), date(2026, 1, 1)]
 
 
 def test_get_newest_refunds_limit(
@@ -1912,7 +1975,7 @@ def test_get_remuneration_no_remuneration(
     assert crud.get_remuneration(db_session, remuneration.id + 1) is None
 
 
-def test_get_newest_remunerations_returns_in_ascending_date_order(
+def test_get_newest_remunerations_returns_in_descending_date_order(
     db_session: Session,
     remuneration_factory: RemunerationFactory,
 ) -> None:
@@ -1925,7 +1988,7 @@ def test_get_newest_remunerations_returns_in_ascending_date_order(
     db_session.flush()
 
     result = crud.get_newest_remunerations(db_session)
-    assert [r.remuneration_date for r in result] == sorted(remuneration_dates)
+    assert [r.remuneration_date for r in result] == sorted(remuneration_dates, reverse=True)
 
 
 def test_get_newest_remunerations_orders_same_date_by_id(
@@ -1937,7 +2000,7 @@ def test_get_newest_remunerations_orders_same_date_by_id(
     db_session.flush()
 
     result = crud.get_newest_remunerations(db_session)
-    assert [r.id for r in result] == [1, 2, 3]
+    assert [r.id for r in result] == [3, 2, 1]
 
 
 def test_get_newest_remunerations_skip(
@@ -1953,7 +2016,7 @@ def test_get_newest_remunerations_skip(
     db_session.flush()
 
     result = crud.get_newest_remunerations(db_session, skip=1)
-    assert [r.remuneration_date for r in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+    assert [r.remuneration_date for r in result] == [date(2026, 2, 1), date(2026, 1, 1)]
 
 
 def test_get_newest_remunerations_limit(
@@ -2295,7 +2358,7 @@ def test_get_expense_no_expense(
     assert crud.get_expense(db_session, expense.id + 1) is None
 
 
-def test_get_newest_expenses_returns_in_ascending_date_order(
+def test_get_newest_expenses_returns_in_descending_date_order(
     db_session: Session,
     expense_factory: ExpenseFactory,
 ) -> None:
@@ -2307,7 +2370,7 @@ def test_get_newest_expenses_returns_in_ascending_date_order(
     db_session.flush()
 
     result = crud.get_newest_expenses(db_session)
-    assert [e.expense_date for e in result] == sorted(expense_dates)
+    assert [e.expense_date for e in result] == sorted(expense_dates, reverse=True)
 
 
 def test_get_newest_expenses_orders_same_date_by_id(
@@ -2319,7 +2382,7 @@ def test_get_newest_expenses_orders_same_date_by_id(
     db_session.flush()
 
     result = crud.get_newest_expenses(db_session)
-    assert [e.id for e in result] == [1, 2, 3]
+    assert [e.id for e in result] == [3, 2, 1]
 
 
 def test_get_newest_expenses_skip(
@@ -2334,7 +2397,7 @@ def test_get_newest_expenses_skip(
     db_session.flush()
 
     result = crud.get_newest_expenses(db_session, skip=1)
-    assert [e.expense_date for e in result] == [date(2026, 1, 1), date(2026, 2, 1)]
+    assert [e.expense_date for e in result] == [date(2026, 2, 1), date(2026, 1, 1)]
 
 
 def test_get_newest_expenses_limit(

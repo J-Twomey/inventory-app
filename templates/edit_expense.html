@@ -1,51 +1,20 @@
 {% extends 'base.html' %}
 
-{% block title %}Edit Expense{% endblock %}
+{% block title %}Edit expense{% endblock %}
+{% block theme %}peach{% endblock %}
+
+{% block crumb %}<a class="crumb" href="/expenses_view">← Expenses</a>{% endblock %}
 
 {% block content %}
-<h1>Expense Edit</h1>
-<div>
-  <a href="/" class="btn btn-purple btn-small margin-bottom-20 inline">Back To Landing Page</a>
-  <a href="/expenses_view" class="btn btn-blue btn-small margin-bottom-20 inline">Back To Expenses View Page</a>
-</div>
+  {% if error_message %}
+    <div class="error-message form-narrow">{{ error_message }}</div>
+  {% endif %}
 
-<form method="post" action="/expense_edit/{{ expense.id }}">
-  <label>Order Item:</label>
-  <input type="text" name="order_item" value="{{ expense.order_item }}" required><br><br>
-
-  <label>Order Type:</label>
-  <select name="order_type">
-    {% for order_type in expense_variant_enum %}
-      <option value="{{ order_type.name }}" {% if expense.order_type == order_type %}selected{% endif %}>
-        {{ order_type.name.title().replace('_', ' ') }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <label>Volume:</label>
-  <input type="number" name="volume" min="1" value="{{ expense.volume }}" required><br><br>
-
-  <label>Cost (JPY):</label>
-  <input type="number" name="cost_jpy" value="{{ expense.cost_jpy }}" required><br><br>
-
-  <label>Expense Date:</label>
-  <input type="date" name="expense_date" value="{{ expense.expense_date }}" required><br><br>
-
-  <label>Expense Location:</label>
-  <select name="expense_location">
-    {% for expense_location in expense_source_enum %}
-      <option value="{{ expense_location.name }}" {% if expense.expense_location == expense_location %}selected{% endif %}>
-        {{ expense_location.name.title().replace('_', ' ') }}
-      </option>
-    {% endfor %}
-  </select><br><br>
-
-  <button type="submit">Save Changes</button>
-</form>
-
-{% if error_message %}
-  <div class="error-message" style="color: red; margin-top: 1em;">
-    {{ error_message }}
-  </div>
-{% endif %}
+  <form method="post" action="/expense_edit/{{ expense.id }}" class="form-stack form-narrow">
+    {% include 'forms/_expense_fields.html' %}
+    <div class="form-actions">
+      <a href="/expenses_view" class="btn btn-link">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+  </form>
 {% endblock %}

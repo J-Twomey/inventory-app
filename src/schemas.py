@@ -141,12 +141,9 @@ class ItemCreate(ItemBase):
 
     @model_validator(mode='after')
     def exchange_rate_matches_sale_currency(self) -> Self:
-        if self.jpy_exchange_rate is None:
+        if self.jpy_exchange_rate is None or self.selling_platform is None:
             return self
-        if self.selling_platform is None:
-            currency = SaleCurrency.USD
-        else:
-            currency = self.selling_platform.sale_currency
+        currency = self.selling_platform.sale_currency
         if currency == SaleCurrency.JPY and self.jpy_exchange_rate != 1:
             raise ValueError(
                 f'Items sold in JPY must have an exchange rate of 1 '
@@ -215,12 +212,6 @@ class ItemCreate(ItemBase):
     def appropriate_group_discount(self) -> Self:
         if self.group_discount and self.status != Status.CLOSED:
             raise ValueError('Group discount cannot be assigned to an unsold item')
-        return self
-
-    @model_validator(mode='after')
-    def appropriate_audit_target(self) -> Self:
-        if self.audit_target and self.status in (Status.CLOSED, Status.LISTED):
-            raise ValueError('Item assigned as an audit target can not be listed or closed')
         return self
 
 

@@ -44,6 +44,7 @@ from .crud import (
     get_expense,
     get_grading_record,
     get_item,
+    get_item_totals,
     get_max_sub_number,
     get_newest_expenses,
     get_newest_grading_records,
@@ -79,6 +80,7 @@ from .item_enums import (
     SellingPlatform,
     Status,
 )
+from .item_totals import sum_item_totals
 from .models import Item
 from .parsers import parse_submission_update_field
 from .schemas import (
@@ -95,6 +97,7 @@ from .schemas import (
     RemunerationUpdate,
     SubmissionCreate,
 )
+from .sprites import find_pokemon
 
 templates = Jinja2Templates(directory='templates')
 templates.env.globals['DEV_MODE'] = os.getenv('DEV_MODE') == '1'
@@ -137,10 +140,12 @@ def view_items(
     }
     if not search_values:
         num_results = get_total_number_of_items(db)
+        totals = get_item_totals(db)
         items = get_newest_items(db, skip=skip, limit=show_limit)
     else:
         items = search_for_items(db, search_data)
         num_results = len(items)
+        totals = sum_item_totals(items)
         items = slice_items(items, skip, show_limit)
 
     prev_url, next_url = generate_page_urls(
@@ -154,6 +159,7 @@ def view_items(
         'items_view.html',
         {
             'items': items,
+            'totals': totals,
             'form_data': search_data,
             'qualifier_enum': Qualifier,
             'category_enum': Category,
@@ -167,6 +173,7 @@ def view_items(
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,
+            'num_results': num_results,
             'selection_mode': selection_mode,
         },
     )
@@ -298,6 +305,7 @@ def view_submissions_summary(
         'submissions_summary_view.html',
         {
             'submission_summaries': submissions,
+            'num_results': num_results,
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,
@@ -374,6 +382,7 @@ def view_grading_records(
         'grading_records_view.html',
         {
             'records': grading_records,
+            'num_results': num_results,
             'show_limit': show_limit,
             'prev_url': prev_url,
             'next_url': next_url,
@@ -887,7 +896,7 @@ def slice_items(
     skip: int,
     show_limit: int,
 ) -> Sequence[Item]:
-    return items[-(skip + show_limit) : -skip if skip != 0 else None]
+    return items[skip : skip + show_limit]
 
 
 def generate_page_urls(
@@ -896,13 +905,13 @@ def generate_page_urls(
     show_limit: int,
     num_results: int,
 ) -> tuple[str, str]:
-    if skip + show_limit < num_results:
-        prev_url = str(request.url.include_query_params(skip=skip + show_limit))
+    if skip > 0:
+        prev_url = str(request.url.include_query_params(skip=max(0, skip - show_limit)))
     else:
         prev_url = 'none'
 
-    if skip > 0:
-        next_url = str(request.url.include_query_params(skip=max(0, skip - show_limit)))
+    if skip + show_limit < num_results:
+        next_url = str(request.url.include_query_params(skip=skip + show_limit))
     else:
         next_url = 'none'
     return prev_url, next_url
@@ -935,7 +944,41 @@ def format_yen_with_decimal(value: float | None) -> str:
 def format_percent(value: float | None) -> str:
     if value is None:
         return ''
-    return f'{value:,.2f}%'
+    return f'{value:,.1f}%'
+
+
+def format_net_percent(value: float | None) -> str:
+    if value is None:
+        return ''
+    # Clamped so extreme outliers (e.g. a ¥1 purchase) can't widen the column; + 0.0 avoids '-0.0%'
+    clamped = min(max(round(value, 1), -999.9), 9999.9) + 0.0
+    return f'{clamped:.1f}%'
+
+
+LANGUAGE_FLAGS = {
+    Language.JAPANESE: '🇯🇵',
+    Language.ENGLISH: '🇬🇧',
+    Language.FRENCH: '🇫🇷',
+    Language.GERMAN: '🇩🇪',
+    Language.SPANISH: '🇪🇸',
+    Language.ITALIAN: '🇮🇹',
+    Language.DUTCH: '🇳🇱',
+    Language.PORTUGUESE: '🇵🇹',
+    Language.POLISH: '🇵🇱',
+    Language.RUSSIAN: '🇷🇺',
+    Language.LATIN_AMERICAN: '🇲🇽',
+    Language.CHINESE_SIMPLIFIED: '🇨🇳',
+    Language.CHINESE_TRADITIONAL: '🇹🇼',
+    Language.KOREAN: '🇰🇷',
+    Language.THAI: '🇹🇭',
+    Language.INDONESIAN: '🇮🇩',
+}
+
+
+def format_language_flag(language: Language | None) -> str:
+    if language is None:
+        return ''
+    return LANGUAGE_FLAGS[language]
 
 
 def format_enum(e: E) -> str:
@@ -958,6 +1001,9 @@ templates.env.filters['yen'] = format_yen
 templates.env.filters['sale_amount'] = format_sale_amount
 templates.env.filters['decimal_yen'] = format_yen_with_decimal
 templates.env.filters['percent'] = format_percent
+templates.env.filters['net_percent'] = format_net_percent
 templates.env.filters['enum'] = format_enum
+templates.env.filters['language_flag'] = format_language_flag
 templates.env.filters['grading_company_enum_format'] = format_grading_company_enum
 templates.env.filters['selling_platform_enum_format'] = format_selling_platform_enum
+templates.env.filters['pokemon_sprite'] = find_pokemon

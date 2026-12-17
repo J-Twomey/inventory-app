@@ -647,3 +647,36 @@ def form_field_names(html: str) -> set[str]:
 
 def column_values(obj: Base) -> dict[str, object]:
     return {c.name: getattr(obj, c.name) for c in obj.__table__.columns if c.name != 'id'}
+
+
+@pytest.fixture
+def items_for_totals(
+    db_session: Session,
+    item_factory: ItemFactory,
+    item_with_submissions_factory: Callable[..., Item],
+) -> list[Item]:
+    unsold = item_with_submissions_factory(
+        idx=1,
+        name='Alpha',
+        purchase_price=1000,
+        import_fee=200,
+        grading_fees=[3000],
+    )
+    sold = item_factory.get(
+        idx=2,
+        name='Beta',
+        purchase_price=2000,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        sale_total=100,
+        shipping=10,
+        sale_fee=10,
+        jpy_exchange_rate=150,
+    )
+    db_session.add(sold)
+    db_session.flush()
+    return [unsold, sold]
+
+
+def totals_row(html: str) -> str:
+    start = html.index('totals-table')
+    return html[start : html.index('</tr>', start)]
