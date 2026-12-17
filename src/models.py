@@ -121,6 +121,20 @@ class Item(Base):
         )
 
     @hybrid_property
+    def purchase_price_for_totals(self) -> int:
+        if self.object_variant == ObjectVariant.FROM_GROUP:
+            return 0
+        return self.purchase_price
+
+    @purchase_price_for_totals.inplace.expression
+    @classmethod
+    def _purchase_price_for_totals_expression(cls) -> ColumnElement[int]:
+        return case(
+            (cls.object_variant == ObjectVariant.FROM_GROUP, 0),
+            else_=cls.purchase_price,
+        )
+
+    @hybrid_property
     def total_cost(self) -> int:
         return self.purchase_price + self.total_grading_fees + self.import_fee
 
@@ -128,6 +142,15 @@ class Item(Base):
     @classmethod
     def _total_cost_expression(cls) -> ColumnElement[int]:
         return cls.purchase_price + cls.total_grading_fees + cls.import_fee
+
+    @hybrid_property
+    def total_cost_for_totals(self) -> int:
+        return self.purchase_price_for_totals + self.total_grading_fees + self.import_fee
+
+    @total_cost_for_totals.inplace.expression
+    @classmethod
+    def _total_cost_for_totals_expression(cls) -> ColumnElement[int]:
+        return cls.purchase_price_for_totals + cls.total_grading_fees + cls.import_fee
 
     @hybrid_property
     def grading_company(self) -> GradingCompany:

@@ -117,9 +117,9 @@ def get_item_totals(db: Session) -> ItemTotals:
     sold_in_usd = Item.selling_platform.in_(usd_platforms)
     row = db.execute(
         select(
-            func.coalesce(func.sum(Item.purchase_price), 0),
+            func.coalesce(func.sum(Item.purchase_price_for_totals), 0),
             func.coalesce(func.sum(Item.total_grading_fees), 0),
-            func.coalesce(func.sum(Item.total_cost), 0),
+            func.coalesce(func.sum(Item.total_cost_for_totals), 0),
             func.coalesce(func.sum(Item.return_jpy), 0),
             func.coalesce(func.sum(Item.net_jpy), 0),
             func.coalesce(func.sum(case((Item.net_jpy.is_not(None), Item.total_cost))), 0),

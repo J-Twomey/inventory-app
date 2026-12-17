@@ -104,6 +104,61 @@ def test_total_cost(
     assert db_item.total_cost == expected_total
 
 
+@pytest.mark.parametrize(
+    ('object_variant', 'expected'),
+    [
+        pytest.param(item_enums.ObjectVariant.STANDARD, 1000, id='standard'),
+        pytest.param(item_enums.ObjectVariant.GROUP_PURCHASE, 1000, id='group_purchase'),
+        pytest.param(item_enums.ObjectVariant.FROM_GROUP, 0, id='from_group_excluded'),
+    ],
+)
+def test_purchase_price_for_totals(
+    db_session: Session,
+    item_factory: ItemFactory,
+    object_variant: item_enums.ObjectVariant,
+    expected: int,
+) -> None:
+    item = item_factory.get(purchase_price=1000, object_variant=object_variant)
+    db_session.add(item)
+    db_session.flush()
+    # Python side
+    assert item.purchase_price_for_totals == expected
+    # SQL expression side
+    sql_value = db_session.execute(
+        select(Item.purchase_price_for_totals).where(Item.id == item.id),
+    ).scalar()
+    assert sql_value == expected
+
+
+@pytest.mark.parametrize(
+    ('object_variant', 'expected'),
+    [
+        pytest.param(item_enums.ObjectVariant.STANDARD, 1130, id='standard'),
+        pytest.param(item_enums.ObjectVariant.GROUP_PURCHASE, 1130, id='group_purchase'),
+        pytest.param(item_enums.ObjectVariant.FROM_GROUP, 130, id='from_group_excluded'),
+    ],
+)
+def test_total_cost_for_totals(
+    db_session: Session,
+    item_with_submissions_factory: Callable[..., Item],
+    object_variant: item_enums.ObjectVariant,
+    expected: int,
+) -> None:
+    item = item_with_submissions_factory(
+        purchase_price=1000,
+        import_fee=100,
+        grading_fees=[30],
+        object_variant=object_variant,
+    )
+    # Python side
+    assert item.total_cost_for_totals == expected
+    # SQL expression side
+    sql_value = db_session.execute(
+        select(Item.total_cost_for_totals).where(Item.id == item.id),
+    ).scalar()
+    assert sql_value == expected
+
+
 def test_grading_company_no_submission_no_crack(
     db_session: Session,
     item_factory: ItemFactory,

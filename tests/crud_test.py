@@ -236,6 +236,50 @@ def test_get_all_submissions(
     assert {s.id for s in result} == {s.id for s in submissions_for_totals}
 
 
+def test_get_item_totals_purchase_price_excludes_from_group(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, purchase_price=1000),
+            item_factory.get(
+                idx=2,
+                purchase_price=200,
+                object_variant=item_enums.ObjectVariant.GROUP_PURCHASE,
+            ),
+            item_factory.get(
+                idx=3,
+                purchase_price=30,
+                object_variant=item_enums.ObjectVariant.FROM_GROUP,
+            ),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_item_totals(db_session).purchase_price == 1200
+
+
+def test_get_item_totals_total_cost_excludes_from_group_purchase_price(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, purchase_price=1000, import_fee=100),
+            item_factory.get(
+                idx=2,
+                purchase_price=30,
+                import_fee=5,
+                object_variant=item_enums.ObjectVariant.FROM_GROUP,
+            ),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_item_totals(db_session).total_cost == 1105
+
+
 def test_get_item_totals_no_items(db_session: Session) -> None:
     assert crud.get_item_totals(db_session) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
 

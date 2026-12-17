@@ -28,9 +28,9 @@ class ItemTotals:
 def sum_item_totals(items: Sequence[Item]) -> ItemTotals:
     sold = [item for item in items if item.net_jpy is not None]
     return ItemTotals(
-        purchase_price=sum(item.purchase_price for item in items),
+        purchase_price=sum(item.purchase_price_for_totals for item in items),
         grading_fees=sum(item.total_grading_fees for item in items),
-        total_cost=sum(item.total_cost for item in items),
+        total_cost=sum(item.total_cost_for_totals for item in items),
         return_jpy=sum(item.return_jpy or 0 for item in sold),
         net_jpy=sum(item.net_jpy or 0 for item in sold),
         sold_cost=sum(item.total_cost for item in sold),
