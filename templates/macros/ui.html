@@ -121,6 +121,12 @@
 {% endmacro %}
 
 
+{# Whole-number floats render without a trailing .0 (10.0 -> 10) #}
+{% macro input_value(value) -%}
+  {%- if value is none %}{% elif value is float and value.is_integer() %}{{ value | int }}{% else %}{{ value }}{% endif -%}
+{%- endmacro %}
+
+
 {% macro text_field(label, name, value, type='text', placeholder='', step=none, required=false, id=none, min=none) %}
   {% set field_id = id or 'f-' ~ name %}
   <div class="field">
@@ -129,7 +135,7 @@
       {%- if step %} step="{{ step }}"{% endif %}
       {%- if min is not none %} min="{{ min }}"{% endif %}
       {%- if required %} required{% endif %}
-      placeholder="{{ placeholder }}" value="{{ value if value is not none else '' }}">
+      placeholder="{{ placeholder }}" value="{{ input_value(value) }}">
   </div>
 {% endmacro %}
 
@@ -160,11 +166,11 @@
     <div class="range">
       <input class="in" type="{{ type }}" name="{{ name }}_min" aria-label="{{ label }} minimum"
         {%- if step %} step="{{ step }}"{% endif %}
-        placeholder="Min" value="{{ lo if lo is not none else '' }}">
+        placeholder="Min" value="{{ input_value(lo) }}">
       <span class="range-dash" aria-hidden="true">–</span>
       <input class="in" type="{{ type }}" name="{{ name }}_max" aria-label="{{ label }} maximum"
         {%- if step %} step="{{ step }}"{% endif %}
-        placeholder="Max" value="{{ hi if hi is not none else '' }}">
+        placeholder="Max" value="{{ input_value(hi) }}">
     </div>
   </fieldset>
 {% endmacro %}

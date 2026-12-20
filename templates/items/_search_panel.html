@@ -3,7 +3,7 @@
 {% set ignored_params = ('show_limit', 'skip', 'selection_mode') %}
 {% set active_params = request.query_params.multi_items() | rejectattr('0', 'in', ignored_params) | selectattr('1') | list %}
 
-{% set panel_open = lookup or active_params %}
+{% set panel_open = lookup %}
 <details class="panel" id="search-panel" data-default-open="{{ 'true' if panel_open else 'false' }}" {% if panel_open %}open{% endif %}>
   <summary>
     <span class="panel-title">Search options</span>
@@ -137,7 +137,7 @@
         </label>
         <button type="button" id="search-fields-reset" class="btn btn-link">Reset all</button>
       {% else %}
-        <a href="/items_view?show_limit={{ show_limit }}{% if selection_mode %}&selection_mode=1{% endif %}" class="btn btn-link">Reset all</a>
+        <a href="/items_view?show_limit={{ show_limit }}{% if selection_mode %}&selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
       {% endif %}
       <button type="submit" class="btn btn-primary">Search</button>
     </div>

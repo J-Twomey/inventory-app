@@ -17,3 +17,7 @@ window.addEventListener('pageshow', () => {
 onHotkey('a', () => {
   window.location.href = '/add_item';
 });
+
+onHotkey('r', () => {
+  document.getElementById('search-reset').click();
+});
