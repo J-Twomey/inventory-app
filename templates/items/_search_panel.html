@@ -3,14 +3,16 @@
 {% set ignored_params = ('show_limit', 'skip', 'selection_mode') %}
 {% set active_params = request.query_params.multi_items() | rejectattr('0', 'in', ignored_params) | selectattr('1') | list %}
 
-<details class="panel" {% if lookup or active_params %}open{% endif %}>
+{% set panel_open = lookup or active_params %}
+<details class="panel" id="search-panel" data-default-open="{{ 'true' if panel_open else 'false' }}" {% if panel_open %}open{% endif %}>
   <summary>
     <span class="panel-title">Search options</span>
     {% if active_params %}
       <span class="badge">{{ active_params | length }} active</span>
     {% endif %}
-    <span class="panel-hint panel-hint-open">Click to collapse</span>
-    <span class="panel-hint panel-hint-closed">Click to expand</span>
+    {% set hotkey_hint = '' if lookup else ' (S)' %}
+    <span class="panel-hint panel-hint-open">Click to collapse{{ hotkey_hint }}</span>
+    <span class="panel-hint panel-hint-closed">Click to expand{{ hotkey_hint }}</span>
   </summary>
 
   <form method="get" class="panel-body"
