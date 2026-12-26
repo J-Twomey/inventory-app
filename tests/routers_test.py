@@ -56,17 +56,181 @@ def test_view_items_shows_seeded_item(
     assert 'SMOKE_TEST_ITEM' in response.text
 
 
-def test_view_items_shows_total_count_beyond_show_limit(
+def test_view_items_shows_total_count_beyond_first_chunk(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_view')
+
+    assert '3 items' in response.text
+
+
+def test_view_items_shows_only_first_chunk(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+    db_session.add_all([item_factory.get(idx=i, name=f'ITEM_{i}') for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_view')
+
+    assert 'ITEM_3' in response.text
+    assert 'ITEM_2' in response.text
+    assert 'ITEM_1' not in response.text
+
+
+def test_view_items_sets_next_url_when_more_items(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_view')
+
+    assert 'data-next-url="/items_rows?before_id=2"' in response.text
+
+
+def test_view_items_next_url_keeps_search(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+    db_session.add_all([item_factory.get(idx=i, name='MATCH') for i in range(1, 3)])
+    db_session.flush()
+
+    response = client.get('/items_view', params={'name': 'MATCH'})
+
+    assert 'data-next-url="/items_rows?name=MATCH&amp;before_id=2"' in response.text
+
+
+def test_view_items_leaves_next_url_unset_when_all_items_shown(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 3)])
+    db_session.flush()
+
+    response = client.get('/items_view')
+
+    assert 'data-next-url' not in response.text
+
+
+def test_items_rows_returns_next_chunk(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+    db_session.add_all([item_factory.get(idx=i, name=f'ITEM_{i}') for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_rows', params={'before_id': 3})
+
+    assert 'ITEM_2' in response.text
+    assert 'ITEM_1' not in response.text
+    assert 'ITEM_3' not in response.text
+
+
+def test_items_rows_sets_next_url_header_when_more_items(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+    db_session.add_all([item_factory.get(idx=i, name='MATCH') for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_rows', params={'name': 'MATCH', 'before_id': 3})
+
+    assert response.headers['X-Next-Url'] == '/items_rows?name=MATCH&before_id=2'
+
+
+def test_items_rows_leaves_next_url_header_unset_on_last_chunk(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.flush()
+
+    response = client.get('/items_rows', params={'before_id': 3})
+
+    assert 'X-Next-Url' not in response.headers
+
+
+def test_items_rows_applies_search(
     client: TestClient,
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, name='MATCH', set_name='SET_ONE'),
+            item_factory.get(idx=2, name='OTHER', set_name='SET_TWO'),
+            item_factory.get(idx=3, name='MATCH', set_name='SET_THREE'),
+        ],
+    )
     db_session.flush()
 
-    response = client.get('/items_view', params={'show_limit': 1})
+    response = client.get('/items_rows', params={'name': 'MATCH', 'before_id': 3})
 
-    assert '3 items' in response.text
+    assert 'SET_ONE' in response.text
+    assert 'SET_TWO' not in response.text
+
+
+def test_items_rows_edit_link_return_query_leaves_out_before_id(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(item_factory.get(idx=1, name='MATCH'))
+    db_session.flush()
+
+    response = client.get('/items_rows', params={'name': 'MATCH', 'before_id': 2})
+
+    assert '/edit/1?return_query=name%3DMATCH"' in response.text
+
+
+def test_item_details_shows_item_details(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(item_factory.get(idx=1, details='DETAILS_TEXT'))
+    db_session.flush()
+
+    response = client.get('/item_details/1')
+
+    assert response.status_code == 200
+    assert 'DETAILS_TEXT' in response.text
+
+
+def test_item_details_missing_item_returns_404(client: TestClient) -> None:
+    response = client.get('/item_details/1')
+
+    assert response.status_code == 404
 
 
 def test_view_items_shows_search_result_count(
@@ -83,7 +247,7 @@ def test_view_items_shows_search_result_count(
     )
     db_session.flush()
 
-    response = client.get('/items_view', params={'name': 'MATCH', 'show_limit': 1})
+    response = client.get('/items_view', params={'name': 'MATCH'})
 
     assert '2 items' in response.text
 
@@ -1735,20 +1899,108 @@ def test_view_grading_records_cracked_record_shows_no_card_cost_or_sale(
     assert response.text.count('¥7,000') == 1
 
 
-def test_view_grading_records_shows_total_count_beyond_show_limit(
+@pytest.mark.usefixtures('records_across_submissions')
+def test_view_grading_records_shows_total_count_beyond_first_chunk(
     client: TestClient,
-    item_with_submissions_factory: Callable[..., Item],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    item_with_submissions_factory(
-        grading_record_ids=[1, 2, 3],
-        submission_ids=[1, 2, 3],
-        submission_numbers=[1, 2, 3],
-        is_cracked_flags=[True, True, False],
-    )
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
 
-    response = client.get('/grading_records_view', params={'show_limit': 1})
+    response = client.get('/grading_records_view')
 
-    assert '3 records' in response.text
+    assert '5 records' in response.text
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_view_grading_records_shows_only_first_chunk(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+
+    response = client.get('/grading_records_view')
+
+    assert 'ITEM_4' in response.text
+    assert 'ITEM_3' in response.text
+    assert 'ITEM_1' not in response.text
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_view_grading_records_sets_next_url_when_more_records(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+
+    response = client.get('/grading_records_view')
+
+    assert 'data-next-url="/grading_records_rows?before_sub=2&amp;before_id=3"' in response.text
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_view_grading_records_leaves_next_url_unset_when_all_records_shown(
+    client: TestClient,
+) -> None:
+    response = client.get('/grading_records_view')
+
+    assert 'data-next-url' not in response.text
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_view_grading_records_marks_submission_end_at_chunk_boundary(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 3)
+
+    response = client.get('/grading_records_view')
+
+    assert response.text.count('sub-end') == 2
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_grading_records_rows_returns_next_chunk(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+
+    response = client.get('/grading_records_rows', params={'before_sub': 2, 'before_id': 3})
+
+    assert 'ITEM_1' in response.text
+    assert 'ITEM_5' in response.text
+    assert 'ITEM_2' not in response.text
+    assert 'ITEM_3' not in response.text
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_grading_records_rows_sets_next_url_header_when_more_records(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 2)
+
+    response = client.get('/grading_records_rows', params={'before_sub': 2, 'before_id': 3})
+
+    assert response.headers['X-Next-Url'] == '/grading_records_rows?before_sub=1&before_id=5'
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_grading_records_rows_leaves_next_url_header_unset_on_last_chunk(
+    client: TestClient,
+) -> None:
+    response = client.get('/grading_records_rows', params={'before_sub': 2, 'before_id': 3})
+
+    assert 'X-Next-Url' not in response.headers
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_grading_records_rows_leaves_last_record_unmarked_as_submission_end(
+    client: TestClient,
+) -> None:
+    response = client.get('/grading_records_rows', params={'before_sub': 1, 'before_id': 5})
+
+    assert 'sub-end' not in response.text
 
 
 def test_view_grading_records_shows_pokemon_sprite(
@@ -1923,8 +2175,10 @@ def test_view_items_shows_jpy_sale_in_yen(
 @pytest.mark.usefixtures('items_for_totals')
 def test_view_items_shows_totals_for_all_items(
     client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    response = client.get('/items_view', params={'show_limit': 1})
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+    response = client.get('/items_view')
 
     row = totals_row(response.text)
     for total in ('¥3,000', '¥6,200', '$100.00', '¥12,000', '¥10,000', '500.0%'):

@@ -671,6 +671,27 @@ def column_values(obj: Base) -> dict[str, object]:
 
 
 @pytest.fixture
+def records_across_submissions(
+    db_session: Session,
+    item_factory: ItemFactory,
+    submission_factory: SubmissionFactory,
+    grading_record_factory: GradingRecordFactory,
+) -> list[GradingRecord]:
+    """Records 1-5 in submissions 2, 1, 2, 3, 1, so newest-first order is 4, 3, 1, 5, 2"""
+    submissions = [submission_factory.get(idx=n, submission_number=n) for n in (1, 2, 3)]
+    items = [item_factory.get(idx=i, name=f'ITEM_{i}') for i in range(1, 6)]
+    db_session.add_all([*submissions, *items])
+    db_session.flush()
+    records = [
+        grading_record_factory.get(idx=i, item_id=i, submission_id=sub)
+        for i, sub in zip(range(1, 6), (2, 1, 2, 3, 1), strict=True)
+    ]
+    db_session.add_all(records)
+    db_session.flush()
+    return records
+
+
+@pytest.fixture
 def items_for_totals(
     db_session: Session,
     item_factory: ItemFactory,

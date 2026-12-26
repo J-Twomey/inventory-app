@@ -1,4 +1,5 @@
 import { blurOnEscape, onHotkey } from '../helpers/hotkeys.js';
+import { initScrollingTable } from '../helpers/scrolling_table.js';
 import { initDetailsToggle } from '../helpers/toggles.js';
 
 initDetailsToggle();
@@ -21,3 +22,5 @@ onHotkey('a', () => {
 onHotkey('r', () => {
   document.getElementById('search-reset').click();
 });
+
+initScrollingTable(document.querySelector('.table-scroll'));

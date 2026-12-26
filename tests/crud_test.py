@@ -10,10 +10,7 @@ from src import (
     models,
     schemas,
 )
-from src.totals import (
-    ItemTotals,
-    sum_item_totals,
-)
+from src.totals import ItemTotals
 
 from .conftest import (
     ExpenseCreateFactory,
@@ -129,89 +126,83 @@ def test_get_item_no_item(
     assert result is None
 
 
-def test_get_newest_items_return_all_items(
+def test_search_for_items_limit_returns_newest_items(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item_names = ['one', 'two', 'three']
-    items = [item_factory.get(name=n, idx=i) for i, n in enumerate(item_names)]
-    ids = [i.id for i in items]
-    db_session.add_all(items)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 5)])
     db_session.flush()
 
-    result = crud.get_newest_items(db_session, skip=0, limit=100)
-    result_ids = [r.id for r in result]
-    result_names = [r.name for r in result]
-    assert len(result) == len(item_names)
-    assert result_ids == ids[::-1]
-    assert result_names == item_names[::-1]
+    result = crud.search_for_items(db_session, schemas.ItemSearch(), limit=2)
+
+    assert [r.id for r in result] == [4, 3]
 
 
-def test_get_newest_items_skip_newest_item(
+def test_search_for_items_before_id_returns_only_older_items(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item_names = ['one', 'two', 'three']
-    items = [item_factory.get(name=n, idx=i) for i, n in enumerate(item_names)]
-    ids = [i.id for i in items]
-    db_session.add_all(items)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 5)])
     db_session.flush()
 
-    result = crud.get_newest_items(db_session, skip=1, limit=100)
-    result_ids = [r.id for r in result]
-    result_names = [r.name for r in result]
-    assert len(result) == len(item_names) - 1
-    assert result_ids == ids[-2::-1]
-    assert result_names == item_names[-2::-1]
+    result = crud.search_for_items(db_session, schemas.ItemSearch(), before_id=3)
+
+    assert [r.id for r in result] == [2, 1]
 
 
-def test_get_newest_items_take_multiple_items(
+def test_search_for_items_before_id_applies_search(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item_names = ['one', 'two', 'three']
-    items = [item_factory.get(name=n, idx=i) for i, n in enumerate(item_names)]
-    ids = [i.id for i in items]
-    db_session.add_all(items)
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, name='match'),
+            item_factory.get(idx=2, name='other'),
+            item_factory.get(idx=3, name='match'),
+            item_factory.get(idx=4, name='match'),
+        ],
+    )
     db_session.flush()
 
-    result = crud.get_newest_items(db_session, skip=0, limit=2)
-    result_ids = [r.id for r in result]
-    result_names = [r.name for r in result]
-    assert len(result) == len(item_names) - 1
-    assert result_ids == ids[:0:-1]
-    assert result_names == item_names[:0:-1]
+    result = crud.search_for_items(
+        db_session,
+        schemas.ItemSearch(name='match'),
+        before_id=4,
+        limit=5,
+    )
+
+    assert [r.id for r in result] == [3, 1]
 
 
-def test_get_newest_items_skip_all_items(
+def test_count_items_no_search_counts_all_items(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item_names = ['one', 'two']
-    items = [item_factory.get(name=n, idx=i) for i, n in enumerate(item_names)]
-    db_session.add_all(items)
+    db_session.add_all([item_factory.get(idx=i) for i in range(1, 4)])
     db_session.flush()
 
-    result = crud.get_newest_items(db_session, skip=len(item_names), limit=len(item_names) + 1)
-    assert len(result) == 0
+    assert crud.count_items(db_session) == 3
 
 
-def test_get_newest_items_no_items(db_session: Session) -> None:
-    result = crud.get_newest_items(db_session, skip=0, limit=100)
-    assert len(result) == 0
-
-
-def test_get_total_number_of_items(
+def test_count_items_counts_only_matching_items(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item_names = ['one', 'two']
-    items = [item_factory.get(name=n, idx=i) for i, n in enumerate(item_names)]
-    db_session.add_all(items)
+    db_session.add_all(
+        [
+            item_factory.get(idx=1, qualifiers=[item_enums.Qualifier.FIRST_EDITION]),
+            item_factory.get(idx=2, qualifiers=[]),
+            item_factory.get(idx=3, qualifiers=[item_enums.Qualifier.FIRST_EDITION]),
+        ],
+    )
     db_session.flush()
+    search_params = schemas.ItemSearch(qualifiers=[item_enums.Qualifier.FIRST_EDITION])
 
-    result = crud.get_total_number_of_items(db_session)
-    assert result == len(items)
+    assert crud.count_items(db_session, search_params) == 2
+
+
+def test_count_items_no_items(db_session: Session) -> None:
+    assert crud.count_items(db_session) == 0
 
 
 @pytest.mark.usefixtures('items_for_totals')
@@ -285,11 +276,41 @@ def test_get_item_totals_no_items(db_session: Session) -> None:
     assert crud.get_item_totals(db_session) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
 
 
-def test_sum_item_totals_matches_get_item_totals(
+@pytest.mark.usefixtures('items_for_totals')
+def test_get_item_totals_with_search_sums_only_matching_items(
     db_session: Session,
-    items_for_totals: list[models.Item],
 ) -> None:
-    assert sum_item_totals(items_for_totals) == crud.get_item_totals(db_session)
+    search_params = schemas.ItemSearch(name='beta')
+
+    assert crud.get_item_totals(db_session, search_params) == ItemTotals(
+        purchase_price=2000,
+        grading_fees=0,
+        total_cost=2000,
+        return_jpy=12000,
+        net_jpy=10000,
+        sold_cost=2000,
+        sale_total_usd=100.0,
+    )
+
+
+def test_get_item_totals_with_qualifier_search_sums_only_matching_items(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(
+                idx=1,
+                purchase_price=1000,
+                qualifiers=[item_enums.Qualifier.FIRST_EDITION],
+            ),
+            item_factory.get(idx=2, purchase_price=300, qualifiers=[]),
+        ],
+    )
+    db_session.flush()
+    search_params = schemas.ItemSearch(qualifiers=[item_enums.Qualifier.FIRST_EDITION])
+
+    assert crud.get_item_totals(db_session, search_params).purchase_price == 1000
 
 
 @pytest.mark.parametrize(
@@ -1198,6 +1219,35 @@ def test_get_total_number_of_grading_records(
 
     result = crud.get_total_number_of_grading_records(db_session)
     assert result == 1
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_get_newest_grading_records_orders_by_submission_then_record(
+    db_session: Session,
+) -> None:
+    result = crud.get_newest_grading_records(db_session)
+
+    assert [r.id for r in result] == [4, 3, 1, 5, 2]
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_get_newest_grading_records_before_returns_only_later_records(
+    db_session: Session,
+) -> None:
+    result = crud.get_newest_grading_records(db_session, before=(2, 3))
+
+    assert [r.id for r in result] == [1, 5, 2]
+
+
+@pytest.mark.usefixtures('records_across_submissions')
+def test_get_newest_grading_records_limit(db_session: Session) -> None:
+    result = crud.get_newest_grading_records(db_session, limit=2)
+
+    assert [r.id for r in result] == [4, 3]
+
+
+def test_get_newest_grading_records_no_records(db_session: Session) -> None:
+    assert crud.get_newest_grading_records(db_session) == []
 
 
 def test_get_max_sub_number_no_subs(db_session: Session) -> None:

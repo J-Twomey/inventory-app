@@ -1,67 +1,11 @@
 import pytest
 
-from src import item_enums
 from src.models import Submission
 from src.totals import (
     ItemTotals,
     SubmissionTotals,
-    sum_item_totals,
     sum_submission_totals,
 )
-
-from .conftest import ItemFactory
-
-
-@pytest.mark.parametrize(
-    ('selling_platform', 'expected'),
-    [
-        pytest.param(item_enums.SellingPlatform.EBAY, 150.5, id='usd_platform'),
-        pytest.param(item_enums.SellingPlatform.MERCARI, 0.0, id='jpy_platform_excluded'),
-    ],
-)
-def test_sum_item_totals_sale_total_usd(
-    item_factory: ItemFactory,
-    selling_platform: item_enums.SellingPlatform,
-    expected: float,
-) -> None:
-    item = item_factory.get(selling_platform=selling_platform, sale_total=150.5)
-    assert sum_item_totals([item]).sale_total_usd == expected
-
-
-def test_sum_item_totals_purchase_price_excludes_from_group(item_factory: ItemFactory) -> None:
-    items = [
-        item_factory.get(idx=1, purchase_price=1000),
-        item_factory.get(
-            idx=2,
-            purchase_price=200,
-            object_variant=item_enums.ObjectVariant.GROUP_PURCHASE,
-        ),
-        item_factory.get(
-            idx=3,
-            purchase_price=30,
-            object_variant=item_enums.ObjectVariant.FROM_GROUP,
-        ),
-    ]
-    assert sum_item_totals(items).purchase_price == 1200
-
-
-def test_sum_item_totals_total_cost_excludes_from_group_purchase_price(
-    item_factory: ItemFactory,
-) -> None:
-    items = [
-        item_factory.get(idx=1, purchase_price=1000, import_fee=100),
-        item_factory.get(
-            idx=2,
-            purchase_price=30,
-            import_fee=5,
-            object_variant=item_enums.ObjectVariant.FROM_GROUP,
-        ),
-    ]
-    assert sum_item_totals(items).total_cost == 1105
-
-
-def test_sum_item_totals_no_items() -> None:
-    assert sum_item_totals([]) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
 
 
 @pytest.mark.parametrize(

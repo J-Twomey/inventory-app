@@ -20,9 +20,6 @@
     {% if selection_mode %}
       <input type="hidden" name="selection_mode" value="1">
     {% endif %}
-    {% if not lookup %}
-      <input type="hidden" name="show_limit" value="{{ show_limit }}">
-    {% endif %}
 
     <div class="card-grid">
       <section class="card card-span-2">
@@ -137,7 +134,7 @@
         </label>
         <button type="button" id="search-fields-reset" class="btn btn-link">Reset all</button>
       {% else %}
-        <a href="/items_view?show_limit={{ show_limit }}{% if selection_mode %}&selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
+        <a href="/items_view{% if selection_mode %}?selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
       {% endif %}
       <button type="submit" class="btn btn-primary">Search</button>
     </div>

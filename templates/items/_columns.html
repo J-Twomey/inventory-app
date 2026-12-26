@@ -1,0 +1,16 @@
+{# Imported `with context` (it reads selection_mode) by the items table and its row chunks #}
+{% set columns = [
+  ('ID', '', 'col-id'), ('Name', '', 'col-name w-name'), ('Set', '', 'w-set'),
+  ('Lang', '', 'center w-lang'), ('Grade', '', 'center w-grade'),
+  ('Date', 'Purchase', 'grp-alt num w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
+  ('Fee', 'Grading', 'grp-alt num w-yen'), ('Cost', 'Total', 'grp-alt num w-yen-bold'),
+  ('Intent', '', 'center w-intent'), ('Status', '', 'center w-status'),
+] %}
+{% if not selection_mode %}
+  {% set columns = columns + [
+    ('Total', 'Sale', 'grp-alt num w-yen'), ('Date', 'Sale', 'grp-alt num w-date'),
+    ('Return ¥', 'Sale', 'grp-alt num w-yen-bold'),
+    ('Net ¥', 'Profit', 'num w-net'), ('Net %', 'Profit', 'num w-net'),
+  ] %}
+{% endif %}
+{% set columns = columns + [('Actions', '', 'w-actions-3')] %}

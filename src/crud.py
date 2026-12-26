@@ -6,10 +6,13 @@ from sqlalchemy import (
     case,
     desc,
     func,
+    literal,
     select,
+    tuple_,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from .database import Base
 from .item_enums import (
@@ -100,32 +103,22 @@ def get_item(
     return db.query(Item).filter(Item.id == item_id).first()
 
 
-def get_newest_items(
-    db: Session,
-    skip: int = 0,
-    limit: int = 100,
-) -> Sequence[Item]:
-    return db.query(Item).order_by(Item.id.desc()).offset(skip).limit(limit).all()
-
-
-def get_total_number_of_items(db: Session) -> int:
-    return db.query(Item).count()
-
-
-def get_item_totals(db: Session) -> ItemTotals:
+def get_item_totals(db: Session, search_params: ItemSearch | None = None) -> ItemTotals:
     usd_platforms = [p for p in SellingPlatform if p.sale_currency == SaleCurrency.USD]
     sold_in_usd = Item.selling_platform.in_(usd_platforms)
-    row = db.execute(
-        select(
-            func.coalesce(func.sum(Item.purchase_price_for_totals), 0),
-            func.coalesce(func.sum(Item.total_grading_fees), 0),
-            func.coalesce(func.sum(Item.total_cost_for_totals), 0),
-            func.coalesce(func.sum(Item.return_jpy), 0),
-            func.coalesce(func.sum(Item.net_jpy), 0),
-            func.coalesce(func.sum(case((Item.net_jpy.is_not(None), Item.total_cost))), 0),
-            func.coalesce(func.sum(case((sold_in_usd, Item.sale_total))), 0),
-        ),
-    ).one()
+    statement = select(
+        func.coalesce(func.sum(Item.purchase_price_for_totals), 0),
+        func.coalesce(func.sum(Item.total_grading_fees), 0),
+        func.coalesce(func.sum(Item.total_cost_for_totals), 0),
+        func.coalesce(func.sum(Item.return_jpy), 0),
+        func.coalesce(func.sum(Item.net_jpy), 0),
+        func.coalesce(func.sum(case((Item.net_jpy.is_not(None), Item.total_cost))), 0),
+        func.coalesce(func.sum(case((sold_in_usd, Item.sale_total))), 0),
+    )
+    filters = item_search_filters(search_params)
+    if filters:
+        statement = statement.where(and_(*filters))
+    row = db.execute(statement).one()
     return ItemTotals(
         purchase_price=int(row[0]),
         grading_fees=int(row[1]),
@@ -149,20 +142,34 @@ def delete_item_by_id(
     return True
 
 
+def item_search_filters(search_params: ItemSearch | None) -> list[ColumnElement[bool]]:
+    if search_params is None:
+        return []
+    return build_search_filters(search_params.model_dump(exclude_unset=True))
+
+
 def search_for_items(
     db: Session,
     search_params: ItemSearch,
+    *,
+    before_id: int | None = None,
+    limit: int | None = None,
 ) -> Sequence[Item]:
-    search_values = search_params.model_dump(exclude_unset=True)
-    filters, post_filters = build_search_filters(search_values)
-    statement = select(Item).order_by(Item.id.desc())
-    if len(filters) > 0:
+    filters = item_search_filters(search_params)
+    if before_id is not None:
+        filters.append(Item.id < before_id)
+    statement = select(Item).order_by(Item.id.desc()).limit(limit)
+    if filters:
         statement = statement.where(and_(*filters))
-    results = db.execute(statement).scalars().all()
+    return db.execute(statement).scalars().all()
 
-    if len(post_filters) > 0:
-        results = [item for item in results if all(keep(item) for keep in post_filters)]
-    return results
+
+def count_items(db: Session, search_params: ItemSearch | None = None) -> int:
+    statement = select(func.count()).select_from(Item)
+    filters = item_search_filters(search_params)
+    if filters:
+        statement = statement.where(and_(*filters))
+    return db.execute(statement).scalar_one()
 
 
 def edit_item(
@@ -359,19 +366,24 @@ def get_all_grading_records_for_item(
 
 def get_newest_grading_records(
     db: Session,
-    skip: int = 0,
-    limit: int = 100,
+    *,
+    before: tuple[int, int] | None = None,
+    limit: int | None = None,
 ) -> Sequence[GradingRecord]:
-    return (
-        db.query(GradingRecord)
-        .order_by(
-            desc(GradingRecord.submission_number),
-            desc(GradingRecord.id),
-        )
-        .offset(skip)
+    """Newest submission first, then newest record within it. before is a (submission_number,
+    record id) keyset cursor: only records that sort after it are returned.
+    """
+    statement = (
+        select(GradingRecord)
+        .join(Submission, Submission.id == GradingRecord.submission_id)
+        .order_by(desc(Submission.submission_number), desc(GradingRecord.id))
         .limit(limit)
-        .all()
     )
+    if before is not None:
+        statement = statement.where(
+            tuple_(Submission.submission_number, GradingRecord.id) < tuple_(*map(literal, before)),
+        )
+    return db.execute(statement).scalars().all()
 
 
 def get_total_number_of_grading_records(db: Session) -> int:

@@ -1,19 +1,6 @@
 {% import 'macros/ui.html' as ui %}
-{% set columns = [
-  ('ID', '', 'col-id'), ('Name', '', 'col-name w-name'), ('Set', '', 'w-set'),
-  ('Lang', '', 'center w-lang'), ('Grade', '', 'center w-grade'),
-  ('Date', 'Purchase', 'grp-alt num w-date'), ('Price', 'Purchase', 'grp-alt num w-yen'),
-  ('Fee', 'Grading', 'grp-alt num w-yen'), ('Cost', 'Total', 'grp-alt num w-yen-bold'),
-  ('Intent', '', 'center w-intent'), ('Status', '', 'center w-status'),
-] %}
-{% if not selection_mode %}
-  {% set columns = columns + [
-    ('Total', 'Sale', 'grp-alt num w-yen'), ('Date', 'Sale', 'grp-alt num w-date'),
-    ('Return ¥', 'Sale', 'grp-alt num w-yen-bold'),
-    ('Net ¥', 'Profit', 'num w-net'), ('Net %', 'Profit', 'num w-net'),
-  ] %}
-{% endif %}
-{% set columns = columns + [('Actions', '', 'w-actions-3')] %}
+{% import 'items/_columns.html' as cols with context %}
+{% set columns = cols.columns %}
 {% set total_cells = none %}
 {% if totals is defined %}
   {% set total_cells = [
@@ -32,96 +19,20 @@
 {% endif %}
 
 {% set table_classes = 'data-table sticky-cols compact fixed-cols' %}
-<div>
+<div class="items-table">
   {% if total_cells %}
     {{ ui.table_totals(columns, total_cells, table_classes) }}
   {% endif %}
   <div class="table-scroll">
     <table class="{{ table_classes }}">
       {{ ui.table_head(columns) }}
-      <tbody>
-        {% for item in items %}
-          {% set cur = item.sale_currency %}
-          <tr>
-            <th scope="row" class="col-id">#{{ item.id }}</th>
-            <td class="col-name strong">{{ ui.item_name(item.name) }}</td>
-            <td>{{ ui.trunc(item.set_name, 'set') }}</td>
-            <td class="center">{{ ui.lang_flag(item.language) }}</td>
-            <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
-            <td class="date">{{ ui.date(item.purchase_date) }}</td>
-            <td class="num">{{ item.purchase_price | yen }}</td>
-            <td class="num">{{ ui.dash() if not item.total_grading_fees else item.total_grading_fees | yen }}</td>
-            <td class="num strong">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
-            <td class="center">{{ ui.intent_chip(item.intent) }}</td>
-            <td class="center">{{ ui.status_chip(item.status) }}</td>
-            {% if not selection_mode %}
-              <td class="num">{{ ui.dash() if item.sale_total is none else item.sale_total | sale_amount(cur) }}</td>
-              <td class="date">{{ ui.date(item.sale_date) }}</td>
-              <td class="num strong">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
-              <td class="num">{{ ui.net_chip(item.net_jpy, item.net_jpy | yen) }}</td>
-              <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | net_percent) }}</td>
-            {% endif %}
-            <td>
-              {% set return_suffix = '?return_query=' ~ (request.url.query | urlencode) if request.url.query else '' %}
-              <div class="row-actions">
-                {% if selection_mode %}
-                  <button type="button" class="btn btn-sm btn-primary select-item" data-item-id="{{ item.id }}">Select</button>
-                {% else %}
-                  {{ ui.edit_button('/edit/' ~ item.id ~ return_suffix, 'Edit item ' ~ item.id) }}
-                {% endif %}
-                {{ ui.info_button(item.id) }}
-                {% if not selection_mode %}
-                  {{ ui.delete_button('/delete/' ~ item.id ~ return_suffix, 'Are you sure you want to delete this item?', 'Delete item ' ~ item.id) }}
-                {% endif %}
-              </div>
-            </td>
-          </tr>
-          <tr id="details-{{ item.id }}" class="details-row" style="display: none;">
-            <td colspan="{{ columns | length }}">
-              <div class="details-inner">
-                {% set details = [
-                  ('Type', item.category | enum),
-                  ('List price', item.list_price | sale_amount(cur) if item.list_price is not none else none),
-                  ('List date', item.list_date),
-                  ('Sale fees', item.total_fees | sale_amount(cur) if item.total_fees is not none else none),
-                  ('Return', item.sale_return | sale_amount(cur) if item.sale_return is not none else none),
-                  ('Audit item', 'Yes' if item.audit_target else 'No'),
-                  ('Import fee', item.import_fee | yen),
-                  ('List type', item.list_type | enum),
-                  ('Selling platform', item.selling_platform | selling_platform_enum_format),
-                  ('Exchange rate', item.jpy_exchange_rate | decimal_yen),
-                  ('Shipping', item.shipping | sale_amount(cur)),
-                  ('Sale fee', item.sale_fee | sale_amount(cur)),
-                  ('Group discount', 'Yes' if item.group_discount else 'No'),
-                  ('Object variant', item.object_variant | enum),
-                  ('Purchase grading co.', item.purchase_grading_company | grading_company_enum_format),
-                  ('Purchase grade', item.purchase_grade),
-                  ('Purchase cert', item.purchase_cert),
-                  ('Current cert', item.cert),
-                  ('Cracked from purchase', 'Yes' if item.cracked_from_purchase else 'No'),
-                  ('Submissions', item.submissions | length),
-                  ('Qualifiers', item.qualifiers | map('enum') | join(', ')),
-                ] %}
-                <div class="details-grid">
-                  {% for label, value in details %}
-                    <div class="detail">
-                      <span class="detail-label">{{ label }}</span>
-                      <span class="detail-value">{{ value if value not in (none, '') else ui.dash() }}</span>
-                    </div>
-                  {% endfor %}
-                </div>
-                <div class="detail">
-                  <span class="detail-label">Details</span>
-                  <span class="detail-value">{{ item.details if item.details else ui.dash() }}</span>
-                </div>
-              </div>
-            </td>
-          </tr>
-        {% else %}
+      <tbody{% if next_url %} data-next-url="{{ next_url }}"{% endif %}>
+        {% include 'items/_item_rows.html' %}
+        {% if not items %}
           <tr>
             <td colspan="{{ columns | length }}" class="empty-state">No items found.</td>
           </tr>
-        {% endfor %}
+        {% endif %}
       </tbody>
     </table>
   </div>

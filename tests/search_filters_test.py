@@ -1,9 +1,13 @@
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from sqlalchemy.sql.operators import eq
 
 from src import (
     item_enums,
     search_filters,
 )
+from src.models import Item
 
 from .conftest import ItemFactory
 
@@ -13,7 +17,7 @@ def test_build_search_filters_no_special_case() -> None:
         'category': item_enums.Category.CARD,
         'language': item_enums.Language.JAPANESE,
     }
-    filters, post_filters = search_filters.build_search_filters(params)
+    filters = search_filters.build_search_filters(params)
 
     assert filters[0].left.key == 'category'
     assert filters[0].right.value == item_enums.Category.CARD
@@ -21,12 +25,11 @@ def test_build_search_filters_no_special_case() -> None:
     assert filters[1].left.key == 'language'
     assert filters[1].right.value == item_enums.Language.JAPANESE
     assert filters[1].operator is eq
-    assert post_filters == []
 
 
 def test_build_search_filters_text_fields_compare_lowercased() -> None:
     params = {'name': 'Unown', 'set_name': 'Base Set'}
-    filters, post_filters = search_filters.build_search_filters(params)
+    filters = search_filters.build_search_filters(params)
 
     assert filters[0].left.name == 'lower'
     assert next(iter(filters[0].left.clauses)).key == 'name'
@@ -36,68 +39,88 @@ def test_build_search_filters_text_fields_compare_lowercased() -> None:
     assert next(iter(filters[1].left.clauses)).key == 'set_name'
     assert filters[1].right.value == 'base set'
     assert filters[1].operator is eq
-    assert post_filters == []
 
 
-def test_build_search_filters_grading_company_is_sql_filter() -> None:
+def test_build_search_filters_grading_company_adds_filter() -> None:
     params = {
         'category': item_enums.Category.CARD,
         'grading_company': item_enums.GradingCompany.PSA,
     }
-    filters, post_filters = search_filters.build_search_filters(params)
+    filters = search_filters.build_search_filters(params)
 
-    assert filters[0].left.key == 'category'
-    assert filters[0].right.value == item_enums.Category.CARD
-    assert filters[0].operator is eq
     assert len(filters) == 2
-    assert post_filters == []
 
 
-def test_build_search_filters_qualifiers_is_post_filter(
+def test_build_search_filters_qualifiers_adds_one_filter_per_qualifier() -> None:
+    params = {
+        'qualifiers': [item_enums.Qualifier.FIRST_EDITION, item_enums.Qualifier.REVERSE_HOLO],
+    }
+    filters = search_filters.build_search_filters(params)
+
+    assert len(filters) == 2
+
+
+def test_build_search_filters_no_qualifiers_adds_filter() -> None:
+    filters = search_filters.build_search_filters({'no_qualifiers': True})
+
+    assert len(filters) == 1
+
+
+def test_build_search_filters_no_qualifiers_false_adds_no_filter() -> None:
+    filters = search_filters.build_search_filters({'no_qualifiers': False})
+
+    assert filters == []
+
+
+@pytest.mark.parametrize(
+    ('qualifiers', 'expected'),
+    [
+        pytest.param([item_enums.Qualifier.FIRST_EDITION], True, id='only_qualifier'),
+        pytest.param(
+            [item_enums.Qualifier.REVERSE_HOLO, item_enums.Qualifier.FIRST_EDITION],
+            True,
+            id='among_other_qualifiers',
+        ),
+        pytest.param([], False, id='no_qualifiers'),
+        pytest.param([item_enums.Qualifier.REVERSE_HOLO], False, id='other_qualifier'),
+    ],
+)
+def test_has_qualifier_filter(
+    db_session: Session,
     item_factory: ItemFactory,
+    qualifiers: list[item_enums.Qualifier],
+    *,
+    expected: bool,
 ) -> None:
-    params = {'qualifiers': [item_enums.Qualifier.FIRST_EDITION]}
-    filters, post_filters = search_filters.build_search_filters(params)
+    item = item_factory.get(qualifiers=qualifiers)
+    db_session.add(item)
+    db_session.flush()
 
-    assert filters == []
-    assert len(post_filters) == 1
+    keep = search_filters.has_qualifier_filter(item_enums.Qualifier.FIRST_EDITION)
+    result = db_session.execute(select(Item).where(keep)).scalars().all()
 
-    keep = post_filters[0]
-    assert keep(item_factory.get(qualifiers=[item_enums.Qualifier.FIRST_EDITION]))
-    assert keep(
-        item_factory.get(
-            qualifiers=[item_enums.Qualifier.FIRST_EDITION, item_enums.Qualifier.REVERSE_HOLO]
-        )
-    )
-    assert not keep(item_factory.get(qualifiers=[]))
-    assert not keep(item_factory.get(qualifiers=[item_enums.Qualifier.REVERSE_HOLO]))
+    assert (item in result) is expected
 
 
-def test_build_search_filters_no_qualifiers_adds_post_filter() -> None:
-    _, post_filters = search_filters.build_search_filters({'no_qualifiers': True})
+@pytest.mark.parametrize(
+    ('qualifiers', 'expected'),
+    [
+        pytest.param([], True, id='no_qualifiers'),
+        pytest.param([item_enums.Qualifier.FIRST_EDITION], False, id='has_qualifier'),
+    ],
+)
+def test_no_qualifiers_filter(
+    db_session: Session,
+    item_factory: ItemFactory,
+    qualifiers: list[item_enums.Qualifier],
+    *,
+    expected: bool,
+) -> None:
+    item = item_factory.get(qualifiers=qualifiers)
+    db_session.add(item)
+    db_session.flush()
 
-    assert len(post_filters) == 1
-
-
-def test_build_search_filters_no_qualifiers_adds_no_sql_filter() -> None:
-    filters, _ = search_filters.build_search_filters({'no_qualifiers': True})
-
-    assert filters == []
-
-
-def test_build_search_filters_no_qualifiers_false_adds_no_post_filter() -> None:
-    _, post_filters = search_filters.build_search_filters({'no_qualifiers': False})
-
-    assert post_filters == []
-
-
-def test_no_qualifiers_filter_keeps_item_without_qualifiers(item_factory: ItemFactory) -> None:
     keep = search_filters.no_qualifiers_filter()
+    result = db_session.execute(select(Item).where(keep)).scalars().all()
 
-    assert keep(item_factory.get(qualifiers=[]))
-
-
-def test_no_qualifiers_filter_drops_item_with_qualifiers(item_factory: ItemFactory) -> None:
-    keep = search_filters.no_qualifiers_filter()
-
-    assert not keep(item_factory.get(qualifiers=[item_enums.Qualifier.FIRST_EDITION]))
+    assert (item in result) is expected

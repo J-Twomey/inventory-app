@@ -81,16 +81,28 @@ Layered, roughly in dependency order:
   (current `Item`/`GradingRecord`) rather than just the incoming payload, e.g. verifying an
   item's current `intent`/`status` before allowing a submission, or blocking status edits while
   `SUBMITTED`.
-- **`crud.py`** — all DB access. Search (`search_for_items`) builds SQL filters from
-  `ItemSearch` field names by convention: `_min`/`_max` suffixes become range filters on the
-  matching column, everything else is exact-match; `qualifiers` and `grading_company` can't be
-  expressed as simple column filters so they're applied as Python post-filters after the SQL
-  query runs. `SubmissionNotFoundError`/`SubmissionNumberConflictError` are raised here and
-  translated to HTTP responses in `routers.py`.
+- **`search_filters.py`** — turns `ItemSearch` values into SQL filters by field-name
+  convention: `_min`/`_max` suffixes become range filters on the matching column, strings are
+  case-insensitive exact matches, everything else is exact-match. `qualifiers`/`no_qualifiers`
+  are the exceptions: `qualifiers` is a JSON-array text column, so they're matched with SQLite's
+  `json_each`/`json_array_length`. Every filter is SQL, so search, counts and totals all run in
+  the database.
+- **`crud.py`** — all DB access. `search_for_items`, `count_items` and `get_item_totals` all
+  take an `ItemSearch` and apply the same `search_filters.py` filters. `search_for_items` pages
+  by keyset (`before_id`: items with a lower id, newest first) rather than offset.
+  `SubmissionNotFoundError`/`SubmissionNumberConflictError` are raised here and translated to
+  HTTP responses in `routers.py`.
 - **`routers.py`** — all HTTP endpoints (FastAPI `APIRouter`) and Jinja2 template rendering.
   Registers custom Jinja filters (`dollar`, `yen`, `decimal_yen`, `percent`, `enum`,
-  `grading_company_enum_format`) used throughout `templates/`. Pagination is manual (`skip`/
-  `show_limit` query params + `generate_page_urls`/`slice_items` helpers), not a library.
+  `grading_company_enum_format`) used throughout `templates/`. The items and grading records
+  pages use infinite scroll: the page renders the first `TABLE_CHUNK_SIZE` rows with the next
+  chunk's URL in the tbody's `data-next-url`, and `static/js/helpers/scrolling_table.js` fetches
+  the rest (`/items_rows`, `/grading_records_rows`: HTML fragments of rows, each carrying the
+  following chunk's URL in an `X-Next-Url` header) as the table nears the bottom. Chunks use
+  keyset cursors (`before_id`; `before_sub` + `before_id` for grading records). An item's Info
+  panel is fetched from `/item_details/{item_id}` when it's first opened. The other list pages
+  paginate manually (`skip`/`show_limit` query params + `generate_page_urls`/`slice_items`
+  helpers).
 - **`main.py`** — app entrypoint. Sets `DEV_MODE` from the `-d`/`--dev` CLI flag *before*
   anything touches `database.py` (import order matters), creates tables on startup via
   `lifespan`, and opens a browser tab automatically.

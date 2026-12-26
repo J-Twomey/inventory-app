@@ -1,35 +1,33 @@
-from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from .item_enums import Qualifier
 from .models import Item
 
 
-def qualifiers_filter(qualifiers: list[Qualifier]) -> Callable[[Item], bool]:
-    return lambda item: all(q in item.qualifiers for q in qualifiers)
+# qualifiers is stored as a JSON array of enum values, e.g. '[0, 2]'
+def has_qualifier_filter(qualifier: Qualifier) -> ColumnElement[bool]:
+    entries = func.json_each(Item.qualifiers).table_valued('value')
+    return select(entries.c.value).where(entries.c.value == qualifier.value).exists()
 
 
-def no_qualifiers_filter() -> Callable[[Item], bool]:
-    return lambda item: len(item.qualifiers) == 0
+def no_qualifiers_filter() -> ColumnElement[bool]:
+    return func.json_array_length(Item.qualifiers) == 0
 
 
-def build_search_filters(
-    search_params: dict[str, Any],
-) -> tuple[list[ColumnElement[bool]], list[Callable[[Item], bool]]]:
+def build_search_filters(search_params: dict[str, Any]) -> list[ColumnElement[bool]]:
     filters: list[ColumnElement[bool]] = []
-    post_filters: list[Callable[[Item], bool]] = []
     for field, value in search_params.items():
         if value is None or value == []:
             continue
 
         if field == 'no_qualifiers':
             if value:
-                post_filters.append(no_qualifiers_filter())
+                filters.append(no_qualifiers_filter())
         elif field == 'qualifiers':
-            post_filters.append(qualifiers_filter(value))
+            filters.extend(has_qualifier_filter(q) for q in value)
         elif field.endswith('_min'):
             base_field = field.removesuffix('_min')
             column = getattr(Item, base_field)
@@ -44,4 +42,4 @@ def build_search_filters(
         else:
             column = getattr(Item, field)
             filters.append(column == value)
-    return filters, post_filters
+    return filters

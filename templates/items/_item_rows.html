@@ -1,0 +1,44 @@
+{% import 'macros/ui.html' as ui %}
+{% import 'items/_columns.html' as cols with context %}
+{# /items_rows passes return_query because its own query also carries before_id #}
+{% set page_query = return_query if return_query is defined else request.url.query %}
+{% set return_suffix = '?return_query=' ~ (page_query | urlencode) if page_query else '' %}
+{% for item in items %}
+  {% set cur = item.sale_currency %}
+  <tr>
+    <th scope="row" class="col-id">#{{ item.id }}</th>
+    <td class="col-name strong">{{ ui.item_name(item.name) }}</td>
+    <td>{{ ui.trunc(item.set_name, 'set') }}</td>
+    <td class="center">{{ ui.lang_flag(item.language) }}</td>
+    <td class="center">{{ ui.grade_circle(item.grading_company, item.grade) }}</td>
+    <td class="date">{{ ui.date(item.purchase_date) }}</td>
+    <td class="num">{{ item.purchase_price | yen }}</td>
+    <td class="num">{{ ui.dash() if not item.total_grading_fees else item.total_grading_fees | yen }}</td>
+    <td class="num strong">{{ ui.dash() if not item.total_cost else item.total_cost | yen }}</td>
+    <td class="center">{{ ui.intent_chip(item.intent) }}</td>
+    <td class="center">{{ ui.status_chip(item.status) }}</td>
+    {% if not selection_mode %}
+      <td class="num">{{ ui.dash() if item.sale_total is none else item.sale_total | sale_amount(cur) }}</td>
+      <td class="date">{{ ui.date(item.sale_date) }}</td>
+      <td class="num strong">{{ ui.dash() if item.return_jpy is none else item.return_jpy | yen }}</td>
+      <td class="num">{{ ui.net_chip(item.net_jpy, item.net_jpy | yen) }}</td>
+      <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | net_percent) }}</td>
+    {% endif %}
+    <td>
+      <div class="row-actions">
+        {% if selection_mode %}
+          <button type="button" class="btn btn-sm btn-primary select-item" data-item-id="{{ item.id }}">Select</button>
+        {% else %}
+          {{ ui.edit_button('/edit/' ~ item.id ~ return_suffix, 'Edit item ' ~ item.id) }}
+        {% endif %}
+        {{ ui.info_button(item.id) }}
+        {% if not selection_mode %}
+          {{ ui.delete_button('/delete/' ~ item.id ~ return_suffix, 'Are you sure you want to delete this item?', 'Delete item ' ~ item.id) }}
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+  <tr id="details-{{ item.id }}" class="details-row" data-src="/item_details/{{ item.id }}" style="display: none;">
+    <td colspan="{{ cols.columns | length }}"></td>
+  </tr>
+{% endfor %}

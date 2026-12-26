@@ -726,6 +726,31 @@ select.in {
   width: auto;
 }
 
+/* Page sized to the viewport so the table is the only thing that scrolls. min-height: 0 lets
+   the flex children shrink below their content height, which is what hands the overflow to
+   .table-scroll instead of the page. */
+main.viewport-fit {
+  height: 100vh;
+  padding-bottom: 20px;
+}
+
+.viewport-fit .fit-column,
+.viewport-fit .items-table {
+  flex: 1;
+  min-height: 0;
+}
+
+.viewport-fit .items-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewport-fit .table-scroll {
+  flex: 1;
+  min-height: 200px;
+  max-height: none;
+}
+
 .data-table {
   width: 100%;
   border-collapse: separate;

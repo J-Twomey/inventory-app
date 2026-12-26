@@ -1,0 +1,39 @@
+{% import 'macros/ui.html' as ui %}
+{% set cur = item.sale_currency %}
+<div class="details-inner">
+  {% set details = [
+    ('Type', item.category | enum),
+    ('List price', item.list_price | sale_amount(cur) if item.list_price is not none else none),
+    ('List date', item.list_date),
+    ('Sale fees', item.total_fees | sale_amount(cur) if item.total_fees is not none else none),
+    ('Return', item.sale_return | sale_amount(cur) if item.sale_return is not none else none),
+    ('Audit item', 'Yes' if item.audit_target else 'No'),
+    ('Import fee', item.import_fee | yen),
+    ('List type', item.list_type | enum),
+    ('Selling platform', item.selling_platform | selling_platform_enum_format),
+    ('Exchange rate', item.jpy_exchange_rate | decimal_yen),
+    ('Shipping', item.shipping | sale_amount(cur)),
+    ('Sale fee', item.sale_fee | sale_amount(cur)),
+    ('Group discount', 'Yes' if item.group_discount else 'No'),
+    ('Object variant', item.object_variant | enum),
+    ('Purchase grading co.', item.purchase_grading_company | grading_company_enum_format),
+    ('Purchase grade', item.purchase_grade),
+    ('Purchase cert', item.purchase_cert),
+    ('Current cert', item.cert),
+    ('Cracked from purchase', 'Yes' if item.cracked_from_purchase else 'No'),
+    ('Submissions', item.submissions | length),
+    ('Qualifiers', item.qualifiers | map('enum') | join(', ')),
+  ] %}
+  <div class="details-grid">
+    {% for label, value in details %}
+      <div class="detail">
+        <span class="detail-label">{{ label }}</span>
+        <span class="detail-value">{{ value if value not in (none, '') else ui.dash() }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="detail">
+    <span class="detail-label">Details</span>
+    <span class="detail-value">{{ item.details if item.details else ui.dash() }}</span>
+  </div>
+</div>

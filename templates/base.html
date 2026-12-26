@@ -14,7 +14,7 @@
 </head>
 <body data-theme="{% block theme %}cream{% endblock %}" class="{% if DEV_MODE %}dev-border{% endif %}">
 
-  <main>
+  <main class="{% block main_class %}{% endblock %}">
     <header class="page-header">
       <div class="page-header-titles">
         {% block crumb %}<a class="crumb" href="/">← Home</a>{% endblock %}

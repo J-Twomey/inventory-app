@@ -5,6 +5,7 @@ from typing import (
     Annotated,
     TypedDict,
 )
+from urllib.parse import urlencode
 
 from fastapi import (
     APIRouter,
@@ -25,6 +26,7 @@ from starlette.responses import Response
 from .crud import (
     SubmissionNotFoundError,
     SubmissionNumberConflictError,
+    count_items,
     create_expense,
     create_item,
     create_refund,
@@ -49,7 +51,6 @@ from .crud import (
     get_max_sub_number,
     get_newest_expenses,
     get_newest_grading_records,
-    get_newest_items,
     get_newest_refunds,
     get_newest_remunerations,
     get_newest_submissions,
@@ -57,7 +58,6 @@ from .crud import (
     get_remuneration,
     get_total_number_of_expenses,
     get_total_number_of_grading_records,
-    get_total_number_of_items,
     get_total_number_of_refunds,
     get_total_number_of_remunerations,
     get_total_number_of_submissions,
@@ -82,7 +82,10 @@ from .item_enums import (
     SellingPlatform,
     Status,
 )
-from .models import Item
+from .models import (
+    GradingRecord,
+    Item,
+)
 from .parsers import parse_submission_update_field
 from .schemas import (
     ExpenseCreate,
@@ -99,10 +102,7 @@ from .schemas import (
     SubmissionCreate,
 )
 from .sprites import find_pokemon
-from .totals import (
-    sum_item_totals,
-    sum_submission_totals,
-)
+from .totals import sum_submission_totals
 
 templates = Jinja2Templates(directory='templates')
 templates.env.globals['DEV_MODE'] = os.getenv('DEV_MODE') == '1'
@@ -122,6 +122,60 @@ def item_search_from_query(request: Request) -> ItemSearch:
 SearchQuery = Annotated[ItemSearch, Depends(item_search_from_query)]
 
 
+TABLE_CHUNK_SIZE = 200
+CURSOR_PARAMS = ('before_id', 'before_sub')
+
+
+def page_query_params(request: Request) -> list[tuple[str, str]]:
+    """The request's query without its keyset cursor, i.e. the page's own search"""
+    return [(k, v) for k, v in request.query_params.multi_items() if k not in CURSOR_PARAMS]
+
+
+def next_rows_url(path: str, request: Request, cursor: dict[str, int] | None) -> str | None:
+    if cursor is None:
+        return None
+    return f'{path}?{urlencode([*page_query_params(request), *cursor.items()])}'
+
+
+def next_rows_headers(next_url: str | None) -> dict[str, str] | None:
+    return {'X-Next-Url': next_url} if next_url is not None else None
+
+
+def load_items_chunk(
+    db: Session,
+    search_data: ItemSearch,
+    before_id: int | None = None,
+) -> tuple[Sequence[Item], dict[str, int] | None]:
+    """Returns one chunk of items and the cursor of the next chunk (None if this is the last)"""
+    items = search_for_items(db, search_data, before_id=before_id, limit=TABLE_CHUNK_SIZE + 1)
+    if len(items) <= TABLE_CHUNK_SIZE:
+        return items, None
+    items = items[:TABLE_CHUNK_SIZE]
+    return items, {'before_id': items[-1].id}
+
+
+def load_grading_records_chunk(
+    db: Session,
+    before: tuple[int, int] | None = None,
+) -> tuple[Sequence[GradingRecord], GradingRecord | None]:
+    """Returns one chunk of records and the first record of the next chunk (None if this is the
+    last), which the chunk's last row needs to tell whether it ends its submission
+    """
+    records = get_newest_grading_records(db, before=before, limit=TABLE_CHUNK_SIZE + 1)
+    if len(records) <= TABLE_CHUNK_SIZE:
+        return records, None
+    return records[:TABLE_CHUNK_SIZE], records[TABLE_CHUNK_SIZE]
+
+
+def grading_records_cursor(
+    records: Sequence[GradingRecord],
+    following_record: GradingRecord | None,
+) -> dict[str, int] | None:
+    if following_record is None:
+        return None
+    return {'before_sub': records[-1].submission_number, 'before_id': records[-1].id}
+
+
 def items_view_url(return_query: str) -> str:
     return f'/items_view?{return_query}' if return_query else '/items_view'
 
@@ -136,39 +190,16 @@ def view_items(
     request: Request,
     db: DbSession,
     search_data: SearchQuery,
-    show_limit: int = 500,
-    skip: int = 0,
     selection_mode: bool = False,
 ) -> Response:
-    show_limit = max(1, min(show_limit, 5000))
-    skip = max(0, skip)
-    search_values = {
-        k: v
-        for k, v in search_data.model_dump(exclude_none=True).items()
-        if not (isinstance(v, list) and not v)
-    }
-    if not search_values:
-        num_results = get_total_number_of_items(db)
-        totals = get_item_totals(db)
-        items = get_newest_items(db, skip=skip, limit=show_limit)
-    else:
-        items = search_for_items(db, search_data)
-        num_results = len(items)
-        totals = sum_item_totals(items)
-        items = slice_items(items, skip, show_limit)
-
-    prev_url, next_url = generate_page_urls(
-        request=request,
-        skip=skip,
-        show_limit=show_limit,
-        num_results=num_results,
-    )
+    items, cursor = load_items_chunk(db, search_data)
     return templates.TemplateResponse(
         request,
         'items_view.html',
         {
             'items': items,
-            'totals': totals,
+            'next_url': next_rows_url('/items_rows', request, cursor),
+            'totals': get_item_totals(db, search_data),
             'form_data': search_data,
             'qualifier_enum': Qualifier,
             'category_enum': Category,
@@ -179,13 +210,39 @@ def view_items(
             'list_type_enum': ListingType,
             'selling_platform_enum': SellingPlatform,
             'object_variant_enum': ObjectVariant,
-            'show_limit': show_limit,
-            'prev_url': prev_url,
-            'next_url': next_url,
-            'num_results': num_results,
+            'num_results': count_items(db, search_data),
             'selection_mode': selection_mode,
         },
     )
+
+
+@router.get('/items_rows', response_class=HTMLResponse)
+def items_rows(
+    request: Request,
+    db: DbSession,
+    search_data: SearchQuery,
+    before_id: int,
+    selection_mode: bool = False,
+) -> Response:
+    items, cursor = load_items_chunk(db, search_data, before_id)
+    return templates.TemplateResponse(
+        request,
+        'items/_item_rows.html',
+        {
+            'items': items,
+            'return_query': urlencode(page_query_params(request)),
+            'selection_mode': selection_mode,
+        },
+        headers=next_rows_headers(next_rows_url('/items_rows', request, cursor)),
+    )
+
+
+@router.get('/item_details/{item_id}', response_class=HTMLResponse)
+def item_details(request: Request, db: DbSession, item_id: int) -> Response:
+    item = get_item(db, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail='Item not found')
+    return templates.TemplateResponse(request, 'items/_item_details.html', {'item': item})
 
 
 @router.get('/add_item', response_class=HTMLResponse)
@@ -384,31 +441,35 @@ def update_submission_summary_field(
 
 
 @router.get('/grading_records_view', response_class=HTMLResponse)
-def view_grading_records(
-    request: Request,
-    db: DbSession,
-    show_limit: int = 500,
-    skip: int = 0,
-) -> Response:
-    show_limit = max(1, min(show_limit, 5000))
-    num_results = get_total_number_of_grading_records(db)
-    grading_records = get_newest_grading_records(db, skip=skip, limit=show_limit)
-    prev_url, next_url = generate_page_urls(
-        request=request,
-        skip=skip,
-        show_limit=show_limit,
-        num_results=num_results,
-    )
+def view_grading_records(request: Request, db: DbSession) -> Response:
+    records, following_record = load_grading_records_chunk(db)
+    cursor = grading_records_cursor(records, following_record)
     return templates.TemplateResponse(
         request,
         'grading_records_view.html',
         {
-            'records': grading_records,
-            'num_results': num_results,
-            'show_limit': show_limit,
-            'prev_url': prev_url,
-            'next_url': next_url,
+            'records': records,
+            'following_record': following_record,
+            'next_url': next_rows_url('/grading_records_rows', request, cursor),
+            'num_results': get_total_number_of_grading_records(db),
         },
+    )
+
+
+@router.get('/grading_records_rows', response_class=HTMLResponse)
+def grading_records_rows(
+    request: Request,
+    db: DbSession,
+    before_sub: int,
+    before_id: int,
+) -> Response:
+    records, following_record = load_grading_records_chunk(db, (before_sub, before_id))
+    cursor = grading_records_cursor(records, following_record)
+    return templates.TemplateResponse(
+        request,
+        'grading_records/_record_rows.html',
+        {'records': records, 'following_record': following_record},
+        headers=next_rows_headers(next_rows_url('/grading_records_rows', request, cursor)),
     )
 
 
