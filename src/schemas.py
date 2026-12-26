@@ -223,6 +223,21 @@ class ItemCreate(ItemBase):
         return self
 
     @model_validator(mode='after')
+    def purchase_grading_fields_all_set_or_all_null(self) -> Self:
+        is_set = [
+            self.purchase_grading_company != GradingCompany.RAW,
+            self.purchase_grade is not None,
+            self.purchase_cert is not None,
+        ]
+        if any(is_set) and not all(is_set):
+            raise InvalidFieldsError(
+                'Purchase grading company, grade, and cert must all be set, or all be none '
+                '(grading company RAW)',
+                ('purchase_grading_company', 'purchase_grade', 'purchase_cert'),
+            )
+        return self
+
+    @model_validator(mode='after')
     def appropriate_group_discount(self) -> Self:
         if self.group_discount and self.status != Status.CLOSED:
             raise InvalidFieldsError(

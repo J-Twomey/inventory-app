@@ -27,6 +27,7 @@ from .conftest import (
     ItemCreateFactory,
     ItemFactory,
     SubmissionFactory,
+    purchase_grading,
 )
 
 
@@ -580,7 +581,7 @@ def test_check_new_item_resub_has_grade_ok(
     intent: item_enums.Intent,
     purchase_grade: float | None,
 ) -> None:
-    item = item_create_factory.get(intent=intent, purchase_grade=purchase_grade)
+    item = item_create_factory.get(intent=intent, **purchase_grading(purchase_grade))
     validators.check_new_item_resub_has_grade(item)
 
 
@@ -598,7 +599,7 @@ def test_check_new_item_resub_has_grade_ng(
 ) -> None:
     item = item_create_factory.get(
         intent=item_enums.Intent.RESUB,
-        purchase_grade=purchase_grade,
+        **purchase_grading(purchase_grade),
         cracked_from_purchase=cracked_from_purchase,
     )
     with pytest.raises(ValueError, match='can only have an intent of RESUB if it has a grade'):
@@ -611,7 +612,7 @@ def test_check_new_item_resub_has_grade_ng(
         pytest.param(9.0, ItemUpdate(intent=item_enums.Intent.RESUB), id='has_purchase_grade'),
         pytest.param(
             None,
-            ItemUpdate(intent=item_enums.Intent.RESUB, purchase_grade=9.0),
+            ItemUpdate(intent=item_enums.Intent.RESUB, **purchase_grading(9.0)),
             id='update_sets_purchase_grade',
         ),
         pytest.param(None, ItemUpdate(intent=item_enums.Intent.SELL), id='not_resub'),
@@ -622,7 +623,7 @@ def test_check_resub_intent_has_grade_no_submissions_ok(
     purchase_grade: float | None,
     update: ItemUpdate,
 ) -> None:
-    item = item_factory.get(purchase_grade=purchase_grade)
+    item = item_factory.get(**purchase_grading(purchase_grade))
     validators.check_resub_intent_has_grade(item, update)
 
 
@@ -642,7 +643,7 @@ def test_check_resub_intent_has_grade_no_submissions_ng(
     purchase_grade: float | None,
     update: ItemUpdate,
 ) -> None:
-    item = item_factory.get(purchase_grade=purchase_grade)
+    item = item_factory.get(**purchase_grading(purchase_grade))
     with pytest.raises(ValueError, match='to RESUB because it does not have a grade'):
         validators.check_resub_intent_has_grade(item, update)
 
@@ -673,7 +674,7 @@ def test_check_resub_intent_has_grade_latest_record_ng(
 ) -> None:
     item = item_with_submissions_factory(
         intent=item_enums.Intent.GRADE,
-        purchase_grade=9.5,
+        **purchase_grading(9.5),
         grades=[grade],
         is_cracked_flags=[is_cracked],
     )
@@ -695,12 +696,12 @@ def test_check_resub_intent_has_grade_already_resub_ok(
 
 
 def test_check_resub_grade_removal_confirmed_ok(item_factory: ItemFactory) -> None:
-    item = item_factory.get(intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     validators.check_resub_grade_removal_confirmed(item, confirmed=True)
 
 
 def test_check_resub_grade_removal_confirmed_ng(item_factory: ItemFactory) -> None:
-    item = item_factory.get(intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
         validators.check_resub_grade_removal_confirmed(item, confirmed=False)
 

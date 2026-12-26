@@ -28,6 +28,7 @@ from .conftest import (
     SubmissionFactory,
     closed_item,
     column_values,
+    purchase_grading,
 )
 
 
@@ -667,6 +668,7 @@ def test_edit_item_multiple_changes(
     item_changes = schemas.ItemUpdate(
         purchase_grade=10.0,
         purchase_grading_company=item_enums.GradingCompany.BGS,
+        purchase_cert=12345678,
     )
 
     result = crud.edit_item(db_session, item_id=item.id, item_update=item_changes)
@@ -2765,7 +2767,7 @@ def test_create_submission_non_grade_intent_rejected(
     item_factory: ItemFactory,
     intent: item_enums.Intent,
 ) -> None:
-    item = item_factory.get(idx=1, intent=intent, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=intent, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
@@ -2791,7 +2793,7 @@ def test_edit_item_submitted_item_to_resub_rejected(
     item = item_with_submissions_factory(
         status=item_enums.Status.SUBMITTED,
         intent=item_enums.Intent.GRADE,
-        purchase_grade=9.0,
+        **purchase_grading(9.0),
     )
     update = schemas.ItemUpdate(intent=item_enums.Intent.RESUB)
     with pytest.raises(
@@ -2941,7 +2943,7 @@ def test_delete_grading_record_resub_item_with_confirmation_deletes_record(
 @pytest.mark.parametrize(
     'update',
     [
-        pytest.param(schemas.ItemUpdate(purchase_grade=None), id='clears_purchase_grade'),
+        pytest.param(schemas.ItemUpdate(**purchase_grading(None)), id='clears_purchase_grade'),
         pytest.param(
             schemas.ItemUpdate(cracked_from_purchase=True),
             id='sets_cracked_from_purchase',
@@ -2953,7 +2955,7 @@ def test_edit_item_remove_resub_purchase_grade_without_confirmation_rejected(
     item_factory: ItemFactory,
     update: schemas.ItemUpdate,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
@@ -2969,7 +2971,7 @@ def test_edit_item_remove_resub_purchase_grade_without_confirmation_rejected(
 @pytest.mark.parametrize(
     'update',
     [
-        pytest.param(schemas.ItemUpdate(purchase_grade=None), id='clears_purchase_grade'),
+        pytest.param(schemas.ItemUpdate(**purchase_grading(None)), id='clears_purchase_grade'),
         pytest.param(
             schemas.ItemUpdate(cracked_from_purchase=True),
             id='sets_cracked_from_purchase',
@@ -2981,7 +2983,7 @@ def test_edit_item_remove_resub_purchase_grade_changes_intent(
     item_factory: ItemFactory,
     update: schemas.ItemUpdate,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
@@ -2995,11 +2997,11 @@ def test_edit_item_clear_resub_purchase_grade_with_confirmation_changes_purchase
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
-    update = schemas.ItemUpdate(purchase_grade=None)
+    update = schemas.ItemUpdate(**purchase_grading(None))
     crud.edit_item(db_session, item.id, update, confirm_resub_removal=True)
 
     db_session.refresh(item)
@@ -3010,11 +3012,11 @@ def test_edit_item_clear_resub_purchase_grade_with_new_intent_needs_no_confirmat
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
-    update = schemas.ItemUpdate(purchase_grade=None, intent=item_enums.Intent.SELL)
+    update = schemas.ItemUpdate(**purchase_grading(None), intent=item_enums.Intent.SELL)
     crud.edit_item(db_session, item.id, update)
 
     db_session.refresh(item)
@@ -3027,12 +3029,12 @@ def test_edit_item_clear_purchase_grade_on_resub_item_with_submissions_leaves_in
 ) -> None:
     item = item_with_submissions_factory(
         intent=item_enums.Intent.RESUB,
-        purchase_grade=8.0,
+        **purchase_grading(8.0),
         grading_fees=[1000],
         grades=[9.0],
         certs=[12345],
     )
-    update = schemas.ItemUpdate(purchase_grade=None)
+    update = schemas.ItemUpdate(**purchase_grading(None))
     crud.edit_item(db_session, item.id, update)
 
     db_session.refresh(item)

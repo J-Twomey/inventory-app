@@ -27,6 +27,7 @@ from .conftest import (
     closed_item,
     column_values,
     form_field_names,
+    purchase_grading,
     totals_row,
 )
 
@@ -1644,13 +1645,13 @@ def test_submit_edit_item_clear_resub_purchase_grade_shows_error(
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
     response = client.post(
         f'/edit/{item.id}',
-        data={'purchase_grade': ''},
+        data={'purchase_grading_company': 'RAW', 'purchase_grade': '', 'purchase_cert': ''},
         follow_redirects=False,
     )
     assert response.status_code == 200
@@ -1664,13 +1665,13 @@ def test_submit_edit_item_clear_resub_purchase_grade_with_confirmation_changes_i
     db_session: Session,
     item_factory: ItemFactory,
 ) -> None:
-    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item = item_factory.get(idx=1, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
     db_session.add(item)
     db_session.flush()
 
     response = client.post(
         f'/edit/{item.id}?confirm_resub_removal=true',
-        data={'purchase_grade': ''},
+        data={'purchase_grading_company': 'RAW', 'purchase_grade': '', 'purchase_cert': ''},
         follow_redirects=False,
     )
     assert response.status_code == 303
@@ -2076,3 +2077,25 @@ def test_submit_edit_item_rejected_edit_marks_invalid_fields(
     marked = re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', shown_form)
     assert marked == ['status', 'intent']
     assert 'aria-invalid' not in original_values
+
+
+def test_submit_edit_item_setting_purchase_grading_company_to_raw_alone_shows_error(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(idx=1, **purchase_grading(9.0))
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        data={'purchase_grading_company': 'RAW'},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    shown_form = response.text.split('<template id="original-form-values">')[0]
+    marked = re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', shown_form)
+    assert marked == ['purchase_grading_company', 'purchase_grade', 'purchase_cert']
+    db_session.refresh(item)
+    assert item.purchase_grading_company == item_enums.GradingCompany.PSA

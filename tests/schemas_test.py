@@ -12,6 +12,7 @@ from src import (
 from .conftest import (
     ItemBaseFactory,
     ItemCreateFactory,
+    purchase_grading,
 )
 
 
@@ -596,7 +597,7 @@ def test_appropriate_status_based_on_intent_resub_allowed_statuses(
     item_create_factory: ItemCreateFactory,
     status: item_enums.Status,
 ) -> None:
-    item_create_factory.get(status=status, intent=item_enums.Intent.RESUB, purchase_grade=9.0)
+    item_create_factory.get(status=status, intent=item_enums.Intent.RESUB, **purchase_grading(9.0))
 
 
 def test_appropriate_status_based_on_intent_resub_listed_rejected(
@@ -609,7 +610,7 @@ def test_appropriate_status_based_on_intent_resub_listed_rejected(
         item_create_factory.get(
             status=item_enums.Status.LISTED,
             intent=item_enums.Intent.RESUB,
-            purchase_grade=9.0,
+            **purchase_grading(9.0),
             list_price=10.0,
             list_type=item_enums.ListingType.FIXED,
             list_date=date(2025, 6, 1),
@@ -627,7 +628,55 @@ def test_appropriate_status_based_on_intent_resub_submitted_rejected(
         item_create_factory.get(
             status=item_enums.Status.SUBMITTED,
             intent=item_enums.Intent.RESUB,
-            purchase_grade=9.0,
+            **purchase_grading(9.0),
+        )
+
+
+@pytest.mark.parametrize(
+    ('purchase_grading_company', 'purchase_grade', 'purchase_cert'),
+    [
+        pytest.param(item_enums.GradingCompany.RAW, None, None, id='raw'),
+        pytest.param(item_enums.GradingCompany.PSA, 9.0, 12345678, id='graded'),
+    ],
+)
+def test_purchase_grading_fields_all_set_or_all_null_ok(
+    item_create_factory: ItemCreateFactory,
+    purchase_grading_company: item_enums.GradingCompany,
+    purchase_grade: float | None,
+    purchase_cert: int | None,
+) -> None:
+    item_create_factory.get(
+        purchase_grading_company=purchase_grading_company,
+        purchase_grade=purchase_grade,
+        purchase_cert=purchase_cert,
+    )
+
+
+@pytest.mark.parametrize(
+    ('purchase_grading_company', 'purchase_grade', 'purchase_cert'),
+    [
+        pytest.param(item_enums.GradingCompany.RAW, 9.0, 12345678, id='raw_with_grade_and_cert'),
+        pytest.param(item_enums.GradingCompany.RAW, 9.0, None, id='raw_with_grade'),
+        pytest.param(item_enums.GradingCompany.RAW, None, 12345678, id='raw_with_cert'),
+        pytest.param(item_enums.GradingCompany.PSA, None, None, id='company_only'),
+        pytest.param(item_enums.GradingCompany.PSA, 9.0, None, id='missing_cert'),
+        pytest.param(item_enums.GradingCompany.PSA, None, 12345678, id='missing_grade'),
+    ],
+)
+def test_purchase_grading_fields_all_set_or_all_null_rejected(
+    item_create_factory: ItemCreateFactory,
+    purchase_grading_company: item_enums.GradingCompany,
+    purchase_grade: float | None,
+    purchase_cert: int | None,
+) -> None:
+    with pytest.raises(
+        ValidationError,
+        match='Purchase grading company, grade, and cert must all be set, or all be none',
+    ):
+        item_create_factory.get(
+            purchase_grading_company=purchase_grading_company,
+            purchase_grade=purchase_grade,
+            purchase_cert=purchase_cert,
         )
 
 

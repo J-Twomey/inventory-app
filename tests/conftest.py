@@ -185,6 +185,27 @@ def item_factory() -> ItemFactory:
     return ItemFactory()
 
 
+class PurchaseGradingTD(TypedDict):
+    purchase_grading_company: item_enums.GradingCompany
+    purchase_grade: float | None
+    purchase_cert: int | None
+
+
+def purchase_grading(grade: float | None) -> PurchaseGradingTD:
+    """The purchase grading fields as a valid set: graded by PSA, or RAW when grade is None"""
+    if grade is None:
+        return {
+            'purchase_grading_company': item_enums.GradingCompany.RAW,
+            'purchase_grade': None,
+            'purchase_cert': None,
+        }
+    return {
+        'purchase_grading_company': item_enums.GradingCompany.PSA,
+        'purchase_grade': grade,
+        'purchase_cert': 12345678,
+    }
+
+
 def closed_item(item_factory: ItemFactory) -> Item:
     return item_factory.get(
         idx=1,
