@@ -1,7 +1,7 @@
-{# Shared by add_item.html and edit_item.html. Without an `item` (adding) the fields start blank and the required ones are marked. #}
-{% import 'macros/ui.html' as ui %}
+{# Shared by add_item.html and edit_item.html. Without an `item` (adding) the fields start blank and the required ones are marked. `form_values`, when set, overrides the item's values (a failed edit keeps what was entered). #}
+{% import 'macros/ui.html' as ui with context %}
 {% set adding = item is not defined %}
-{% set f = {} if adding else item %}
+{% set f = {} if adding else (form_values or item) %}
 
 <div class="card-grid">
   <section class="card card-span-2">

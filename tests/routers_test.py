@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import date
 
@@ -2034,3 +2035,44 @@ def test_format_language_flag(language: item_enums.Language | None, expected: st
 
 def test_language_flags_covers_every_language() -> None:
     assert set(routers.LANGUAGE_FLAGS) == set(item_enums.Language)
+
+
+def test_submit_edit_item_rejected_edit_keeps_entered_values(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = closed_item(item_factory)
+    item.details = 'ORIGINAL'
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        data={'status': 'SUBMITTED', 'details': 'EDITED'},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    shown_form, original_values = response.text.split('<template id="original-form-values">')
+    assert 'value="EDITED"' in shown_form
+    assert 'value="ORIGINAL"' in original_values
+
+
+def test_submit_edit_item_rejected_edit_marks_invalid_fields(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = closed_item(item_factory)
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        data={'status': 'SUBMITTED'},
+        follow_redirects=False,
+    )
+    shown_form, original_values = response.text.split('<template id="original-form-values">')
+    marked = re.findall(r'name="(\w+)"[^>]*aria-invalid="true"', shown_form)
+    assert marked == ['status', 'intent']
+    assert 'aria-invalid' not in original_values

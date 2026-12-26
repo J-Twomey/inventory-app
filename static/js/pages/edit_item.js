@@ -1,4 +1,8 @@
-import { getOriginalFormValues, disableUnchangedFields } from '../helpers/form_utils.js';
+import {
+  getOriginalFormValues,
+  disableUnchangedFields,
+  clearInvalidMarksOnUserChange,
+} from '../helpers/form_utils.js';
 import { confirmResubGradeRemoval } from '../helpers/resub_confirm.js';
 
 // Mirrors item_update_removes_purchase_grade in crud.py
@@ -20,7 +24,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.querySelector('form');
   if (!form) return;
 
-  const originalValues = getOriginalFormValues(form);
+  clearInvalidMarksOnUserChange(form);
+
+  const originalTemplate = document.getElementById('original-form-values');
+  const originalValues = getOriginalFormValues(originalTemplate ? originalTemplate.content : form);
 
   form.addEventListener('submit', (event) => {
     if (

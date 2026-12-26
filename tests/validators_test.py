@@ -8,6 +8,7 @@ from src import (
     item_enums,
     validators,
 )
+from src.errors import InvalidFieldsError
 from src.models import Item
 from src.schemas import (
     ExpenseCreate,
@@ -340,6 +341,39 @@ def test_check_item_valid_after_update_date_conflict(item_factory: ItemFactory) 
         validators.check_item_valid_after_update(item, update)
 
 
+def test_check_item_valid_after_update_names_fields_of_failed_model_validator(
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(
+        status=item_enums.Status.CLOSED,
+        selling_platform=item_enums.SellingPlatform.EBAY,
+        intent=item_enums.Intent.SELL,
+        list_price=10.0,
+        list_type=item_enums.ListingType.FIXED,
+        list_date=date(2025, 6, 1),
+        sale_total=20.0,
+        sale_date=date(2025, 6, 2),
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=140.0,
+    )
+    update = ItemUpdate(sale_date=date(2025, 5, 20))
+    with pytest.raises(InvalidFieldsError) as exc_info:
+        validators.check_item_valid_after_update(item, update)
+    assert exc_info.value.fields == ('sale_date', 'list_date')
+
+
+def test_check_valid_intent_or_status_update_names_status_and_intent() -> None:
+    with pytest.raises(InvalidFieldsError) as exc_info:
+        validators.check_valid_intent_or_status_update(
+            item_enums.Intent.SELL,
+            item_enums.Status.CLOSED,
+            None,
+            item_enums.Status.SUBMITTED,
+        )
+    assert exc_info.value.fields == ('status', 'intent')
+
+
 def test_check_no_duplicate_items_in_submission_no_duplicate() -> None:
     item_ids = [1, 2, 3]
     validators.check_no_duplicate_items_in_submission(item_ids)
@@ -669,3 +703,10 @@ def test_check_resub_grade_removal_confirmed_ng(item_factory: ItemFactory) -> No
     item = item_factory.get(intent=item_enums.Intent.RESUB, purchase_grade=9.0)
     with pytest.raises(ValueError, match='has an intent of RESUB, so removing its grade must be'):
         validators.check_resub_grade_removal_confirmed(item, confirmed=False)
+
+
+def test_check_required_fields_not_removed_names_removed_fields() -> None:
+    update = ItemUpdate.model_validate({'name': '', 'set_name': '', 'details': ''})
+    with pytest.raises(InvalidFieldsError) as exc_info:
+        validators.check_required_fields_not_removed(update, ItemCreate)
+    assert exc_info.value.fields == ('name', 'set_name')

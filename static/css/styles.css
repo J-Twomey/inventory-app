@@ -400,6 +400,17 @@ select.in {
   accent-color: var(--ink);
 }
 
+.in[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger);
+}
+
+.check:has(input[aria-invalid="true"]) {
+  outline: 3px solid var(--danger);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 /* Segmented control: a row of radio buttons drawn as one bar */
 .seg {
   display: flex;

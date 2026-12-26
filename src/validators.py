@@ -8,6 +8,7 @@ from pydantic import (
     ValidationError,
 )
 
+from .errors import InvalidFieldsError
 from .item_enums import (
     Intent,
     Status,
@@ -62,38 +63,45 @@ def check_valid_intent_or_status_update(
         and update_status is None
         and current_status not in update_intent.allowed_statuses
     ):
-        raise ValueError(
+        raise InvalidFieldsError(
             f'Cannot update item with status of {current_status.name} to have intent of '
             f'{update_intent.name}',
+            ('status', 'intent'),
         )
     if (
         (update_intent is None)
         and update_status is not None
         and update_status not in current_intent.allowed_statuses
     ):
-        raise ValueError(
+        raise InvalidFieldsError(
             f'Cannot update item with intent of {current_intent.name} to have status of '
             f'{update_status.name}',
+            ('status', 'intent'),
         )
     if (
         update_intent is not None
         and update_status is not None
         and update_status not in update_intent.allowed_statuses
     ):
-        raise ValueError(
+        raise InvalidFieldsError(
             f'Cannot update item to have intent of {update_intent.name} and status of '
             f'{update_status.name}',
+            ('status', 'intent'),
         )
     if current_status == Status.SUBMITTED and update_status is not None:
-        raise ValueError(
+        raise InvalidFieldsError(
             'Cannot update an item status if it is SUBMITTED (use the grading record page)',
+            ('status',),
         )
 
 
 def check_status_change_to_submitted_valid(item: Item) -> None:
     """A status change to SUBMITTED should only be valid if there is an open grading record"""
     if not any(record.grade is None and not record.is_cracked for record in item.submissions):
-        raise ValueError('An item can only be set to SUBMITTED by adding it to a submission')
+        raise InvalidFieldsError(
+            'An item can only be set to SUBMITTED by adding it to a submission',
+            ('status',),
+        )
 
 
 def check_new_item_not_submitted(item: ItemCreate) -> None:
@@ -121,8 +129,9 @@ def check_resub_intent_has_grade(
         purchase_grade = update_data.get('purchase_grade', item.purchase_grade)
         has_grade = not cracked and purchase_grade is not None
     if not has_grade:
-        raise ValueError(
+        raise InvalidFieldsError(
             f'Cannot set intent of item {item.id} to RESUB because it does not have a grade',
+            ('intent',),
         )
 
 
@@ -153,7 +162,7 @@ def check_required_fields_not_removed(
         if info.is_required() and field in update_data and update_data[field] is None
     ]
     if removed:
-        raise ValueError(f'The following fields cannot be removed: {removed}')
+        raise InvalidFieldsError(f'The following fields cannot be removed: {removed}', removed)
 
 
 def check_item_valid_after_update(
@@ -165,9 +174,17 @@ def check_item_valid_after_update(
     try:
         ItemCreate(**merged)
     except ValidationError as e:
-        # Unwrap pydantic's report
+        # Unwrap pydantic's report. A model validator's error has an empty loc, so its fields can
+        # only be recovered from the InvalidFieldsError that pydantic keeps in the error's ctx.
         reasons = '; '.join(err['msg'].removeprefix('Value error, ') for err in e.errors())
-        raise ValueError(reasons) from None
+        fields: list[str] = []
+        for err in e.errors():
+            cause = err.get('ctx', {}).get('error')
+            if isinstance(cause, InvalidFieldsError):
+                fields.extend(cause.fields)
+            elif err['loc']:
+                fields.append(str(err['loc'][0]))
+        raise InvalidFieldsError(reasons, fields) from None
 
 
 def check_no_duplicate_items_in_submission(item_ids: list[int]) -> None:
@@ -239,9 +256,10 @@ def check_grade_intent_allowed(item: Item, intent: Intent | None) -> None:
         and latest_record.grade is not None
         and not latest_record.is_cracked
     ):
-        raise ValueError(
+        raise InvalidFieldsError(
             f'Item {item.id} has been graded, so it cannot have an intent of GRADE unless its '
             f'latest grading record is cracked',
+            ('intent',),
         )
 
 

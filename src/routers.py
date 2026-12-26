@@ -64,6 +64,7 @@ from .crud import (
     search_for_items,
 )
 from .database import get_db
+from .errors import InvalidFieldsError
 from .helper_types import E
 from .item_enums import (
     Category,
@@ -268,11 +269,15 @@ def submit_edit_item(
         item = get_item(db, item_id)
         if item is None:
             raise HTTPException(status_code=404, detail='Item not found') from None
+        form_values = {f: getattr(item, f) for f in ItemUpdate.model_fields}
+        form_values.update(edit_params.to_model_kwargs())
         return templates.TemplateResponse(
             request,
             'edit_item.html',
             {
                 'item': item,
+                'form_values': form_values,
+                'invalid_fields': e.fields if isinstance(e, InvalidFieldsError) else (),
                 'qualifier_enum': Qualifier,
                 'category_enum': Category,
                 'language_enum': Language,

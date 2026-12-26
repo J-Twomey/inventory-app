@@ -121,6 +121,13 @@
 {% endmacro %}
 
 
+{# invalid_fields is read from the page's context, so it only takes effect where this file is
+   imported `with context` (the item form); elsewhere it is undefined and nothing is marked #}
+{% macro invalid_attr(name) -%}
+  {%- if name in (invalid_fields or []) %} aria-invalid="true"{% endif -%}
+{%- endmacro %}
+
+
 {# Whole-number floats render without a trailing .0 (10.0 -> 10) #}
 {% macro input_value(value) -%}
   {%- if value is none %}{% elif value is float and value.is_integer() %}{{ value | int }}{% else %}{{ value }}{% endif -%}
@@ -135,6 +142,7 @@
       {%- if step %} step="{{ step }}"{% endif %}
       {%- if min is not none %} min="{{ min }}"{% endif %}
       {%- if required %} required{% endif %}
+      {{- invalid_attr(name) }}
       placeholder="{{ placeholder }}" value="{{ input_value(value) }}">
   </div>
 {% endmacro %}
@@ -143,7 +151,7 @@
 {% macro select_field(label, name, members, selected, fmt='enum', blank=false, required=false) %}
   <div class="field">
     <label class="lab" for="f-{{ name }}">{{ label }}</label>
-    <select class="in" id="f-{{ name }}" name="{{ name }}" {%- if required %} required{% endif %}>
+    <select class="in" id="f-{{ name }}" name="{{ name }}" {%- if required %} required{% endif %} {{- invalid_attr(name) }}>
       {{ enum_options(members, selected, fmt, any_label='' if blank else none) }}
     </select>
   </div>
@@ -152,7 +160,7 @@
 
 {% macro check_field(label, name, checked) %}
   <label class="check">
-    <input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %}>
+    <input type="checkbox" name="{{ name }}" {% if checked %}checked{% endif %} {{- invalid_attr(name) }}>
     {{ label }}
   </label>
 {% endmacro %}

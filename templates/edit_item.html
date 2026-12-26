@@ -20,6 +20,14 @@
     </div>
   </form>
 
+  {% if form_values %}
+    {# The form above shows the rejected edit, so the item's own values come from here, letting
+       only the fields that differ from them be submitted #}
+    <template id="original-form-values">
+      {% with form_values = none, invalid_fields = none %}{% include 'items/_item_form_fields.html' %}{% endwith %}
+    </template>
+  {% endif %}
+
   {% if error_message %}
     <dialog id="edit-error-dialog">
       <div class="dialog-panel">

@@ -13,6 +13,7 @@ from pydantic import (
     model_validator,
 )
 
+from .errors import InvalidFieldsError
 from .helper_types import (
     E,
     T,
@@ -134,8 +135,9 @@ class ItemCreate(ItemBase):
     def check_required_fields_based_on_status(self) -> Self:
         missing = [f for f in self.status.required_fields if getattr(self, f) is None]
         if len(missing) > 0:
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Status {self.status.name} requires the following missing fields: {missing}',
+                missing,
             )
         return self
 
@@ -145,20 +147,25 @@ class ItemCreate(ItemBase):
             return self
         currency = self.selling_platform.sale_currency
         if currency == SaleCurrency.JPY and self.jpy_exchange_rate != 1:
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Items sold in JPY must have an exchange rate of 1 '
                 f'(got {self.jpy_exchange_rate})',
+                ('jpy_exchange_rate', 'selling_platform'),
             )
         if currency == SaleCurrency.USD and self.jpy_exchange_rate == 1:
-            raise ValueError('Items sold in USD cannot have an exchange rate of 1')
+            raise InvalidFieldsError(
+                'Items sold in USD cannot have an exchange rate of 1',
+                ('jpy_exchange_rate', 'selling_platform'),
+            )
         return self
 
     @model_validator(mode='after')
     def appropriate_status_based_on_intent(self) -> Self:
         if self.status not in self.intent.allowed_statuses:
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Item can not have status of {self.status.name} with intent of '
                 f'{self.intent.name}',
+                ('status', 'intent'),
             )
         return self
 
@@ -169,9 +176,10 @@ class ItemCreate(ItemBase):
             and self.purchase_date is not None
             and self.list_date < self.purchase_date
         ):
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Listing date cannot be before purchase date '
                 f'(got listing date: {self.list_date}, purchase date: {self.purchase_date})',
+                ('list_date', 'purchase_date'),
             )
         return self
 
@@ -182,9 +190,10 @@ class ItemCreate(ItemBase):
             and self.sale_date is not None
             and self.sale_date < self.list_date
         ):
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Sale date cannot be before listing date '
                 f'(got sale date: {self.sale_date}, listing date: {self.list_date})',
+                ('sale_date', 'list_date'),
             )
         return self
 
@@ -192,8 +201,9 @@ class ItemCreate(ItemBase):
     def check_required_null_fields_based_on_status(self) -> Self:
         not_null = [f for f in self.status.required_to_be_null if getattr(self, f) is not None]
         if len(not_null) > 0:
-            raise ValueError(
+            raise InvalidFieldsError(
                 f'Status {self.status.name} requires the following fields to be null: {not_null}',
+                not_null,
             )
         return self
 
@@ -201,17 +211,24 @@ class ItemCreate(ItemBase):
     def appropriate_listing_type(self) -> Self:
         if self.list_type == ListingType.NO_LIST:
             if self.status in (Status.LISTED, Status.CLOSED):
-                raise ValueError('Item cannot have list_type of NO_LIST if listed or sold')
+                raise InvalidFieldsError(
+                    'Item cannot have list_type of NO_LIST if listed or sold',
+                    ('list_type', 'status'),
+                )
         elif self.status not in (Status.LISTED, Status.CLOSED):
-            raise ValueError(
+            raise InvalidFieldsError(
                 'Item cannot have a list_type other than NO_LIST if not listed or sold',
+                ('list_type', 'status'),
             )
         return self
 
     @model_validator(mode='after')
     def appropriate_group_discount(self) -> Self:
         if self.group_discount and self.status != Status.CLOSED:
-            raise ValueError('Group discount cannot be assigned to an unsold item')
+            raise InvalidFieldsError(
+                'Group discount cannot be assigned to an unsold item',
+                ('group_discount', 'status'),
+            )
         return self
 
 
