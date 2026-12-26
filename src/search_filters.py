@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.sql.elements import ColumnElement
 
 from .item_enums import Qualifier
@@ -37,6 +38,9 @@ def build_search_filters(
             base_field = field.removesuffix('_max')
             column = getattr(Item, base_field)
             filters.append(column <= value)
+        elif isinstance(value, str):
+            column = getattr(Item, field)
+            filters.append(func.lower(column) == value.lower())
         else:
             column = getattr(Item, field)
             filters.append(column == value)

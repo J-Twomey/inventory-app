@@ -385,6 +385,34 @@ def test_search_for_items_simple_case(
     assert result[0].name == 'two'
 
 
+@pytest.mark.parametrize(
+    ('field', 'stored', 'searched'),
+    [
+        pytest.param('name', 'Unown', 'unown', id='name_lowercase_search'),
+        pytest.param('name', 'unown', 'UNOWN', id='name_uppercase_search'),
+        pytest.param('set_name', 'Base Set', 'base SET', id='set_name_mixed_case_search'),
+        pytest.param('details', 'Shadowless', 'shadowless', id='details_lowercase_search'),
+    ],
+)
+def test_search_for_items_text_match_ignores_case(
+    db_session: Session,
+    item_factory: ItemFactory,
+    field: str,
+    stored: str,
+    searched: str,
+) -> None:
+    match = item_factory.get(idx=1)
+    setattr(match, field, stored)
+    other = item_factory.get(idx=2)
+    setattr(other, field, 'something else')
+    db_session.add_all([match, other])
+    db_session.flush()
+
+    search_params = schemas.ItemSearch.model_validate({field: searched})
+    result = crud.search_for_items(db_session, search_params)
+    assert [r.id for r in result] == [match.id]
+
+
 def test_search_for_items_no_qualifiers_returns_only_items_without_qualifiers(
     db_session: Session,
     item_factory: ItemFactory,

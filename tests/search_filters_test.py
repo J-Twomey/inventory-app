@@ -9,24 +9,45 @@ from .conftest import ItemFactory
 
 
 def test_build_search_filters_no_special_case() -> None:
+    params = {
+        'category': item_enums.Category.CARD,
+        'language': item_enums.Language.JAPANESE,
+    }
+    filters, post_filters = search_filters.build_search_filters(params)
+
+    assert filters[0].left.key == 'category'
+    assert filters[0].right.value == item_enums.Category.CARD
+    assert filters[0].operator is eq
+    assert filters[1].left.key == 'language'
+    assert filters[1].right.value == item_enums.Language.JAPANESE
+    assert filters[1].operator is eq
+    assert post_filters == []
+
+
+def test_build_search_filters_text_fields_compare_lowercased() -> None:
     params = {'name': 'Unown', 'set_name': 'Base Set'}
     filters, post_filters = search_filters.build_search_filters(params)
 
-    assert filters[0].left.key == 'name'
-    assert filters[0].right.value == 'Unown'
+    assert filters[0].left.name == 'lower'
+    assert next(iter(filters[0].left.clauses)).key == 'name'
+    assert filters[0].right.value == 'unown'
     assert filters[0].operator is eq
-    assert filters[1].left.key == 'set_name'
-    assert filters[1].right.value == 'Base Set'
+    assert filters[1].left.name == 'lower'
+    assert next(iter(filters[1].left.clauses)).key == 'set_name'
+    assert filters[1].right.value == 'base set'
     assert filters[1].operator is eq
     assert post_filters == []
 
 
 def test_build_search_filters_grading_company_is_sql_filter() -> None:
-    params = {'name': 'Unown', 'grading_company': item_enums.GradingCompany.PSA}
+    params = {
+        'category': item_enums.Category.CARD,
+        'grading_company': item_enums.GradingCompany.PSA,
+    }
     filters, post_filters = search_filters.build_search_filters(params)
 
-    assert filters[0].left.key == 'name'
-    assert filters[0].right.value == 'Unown'
+    assert filters[0].left.key == 'category'
+    assert filters[0].right.value == item_enums.Category.CARD
     assert filters[0].operator is eq
     assert len(filters) == 2
     assert post_filters == []
