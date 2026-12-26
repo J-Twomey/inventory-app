@@ -2099,3 +2099,98 @@ def test_submit_edit_item_setting_purchase_grading_company_to_raw_alone_shows_er
     assert marked == ['purchase_grading_company', 'purchase_grade', 'purchase_cert']
     db_session.refresh(item)
     assert item.purchase_grading_company == item_enums.GradingCompany.PSA
+
+
+def test_view_items_edit_and_delete_links_carry_search_query(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get(name='MATCH')
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get('/items_view', params={'name': 'MATCH', 'show_limit': 50})
+    assert f'href="/edit/{item.id}?return_query=name%3DMATCH%26show_limit%3D50"' in response.text
+    assert f'href="/delete/{item.id}?return_query=name%3DMATCH%26show_limit%3D50"' in response.text
+
+
+def test_view_items_edit_link_has_no_return_query_without_search(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get('/items_view')
+    assert f'href="/edit/{item.id}"' in response.text
+
+
+def test_open_edit_item_form_links_back_to_search(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get(f'/edit/{item.id}', params={'return_query': 'name=MATCH&skip=0'})
+    assert f'action="/edit/{item.id}?return_query=name%3DMATCH%26skip%3D0"' in response.text
+    assert 'href="/items_view?name=MATCH&amp;skip=0" class="btn btn-link">Cancel' in response.text
+
+
+def test_submit_edit_item_redirects_to_search(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        params={'return_query': 'name=MATCH&skip=0'},
+        data={'name': 'MATCH'},
+        follow_redirects=False,
+    )
+    assert response.headers['location'] == '/items_view?name=MATCH&skip=0'
+
+
+def test_submit_edit_item_rejected_edit_keeps_return_query(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = closed_item(item_factory)
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.post(
+        f'/edit/{item.id}',
+        params={'return_query': 'name=MATCH'},
+        data={'status': 'SUBMITTED'},
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+    assert f'action="/edit/{item.id}?return_query=name%3DMATCH"' in response.text
+
+
+def test_delete_item_redirects_to_search(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    item = item_factory.get()
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get(
+        f'/delete/{item.id}',
+        params={'return_query': 'name=MATCH'},
+        follow_redirects=False,
+    )
+    assert response.headers['location'] == '/items_view?name=MATCH'

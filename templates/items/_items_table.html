@@ -62,15 +62,16 @@
               <td class="num">{{ ui.net_chip(item.net_jpy if item.net_percent is not none else none, item.net_percent | net_percent) }}</td>
             {% endif %}
             <td>
+              {% set return_suffix = '?return_query=' ~ (request.url.query | urlencode) if request.url.query else '' %}
               <div class="row-actions">
                 {% if selection_mode %}
                   <button type="button" class="btn btn-sm btn-primary select-item" data-item-id="{{ item.id }}">Select</button>
                 {% else %}
-                  {{ ui.edit_button('/edit/' ~ item.id, 'Edit item ' ~ item.id) }}
+                  {{ ui.edit_button('/edit/' ~ item.id ~ return_suffix, 'Edit item ' ~ item.id) }}
                 {% endif %}
                 {{ ui.info_button(item.id) }}
                 {% if not selection_mode %}
-                  {{ ui.delete_button('/delete/' ~ item.id, 'Are you sure you want to delete this item?', 'Delete item ' ~ item.id) }}
+                  {{ ui.delete_button('/delete/' ~ item.id ~ return_suffix, 'Are you sure you want to delete this item?', 'Delete item ' ~ item.id) }}
                 {% endif %}
               </div>
             </td>

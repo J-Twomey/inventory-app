@@ -4,18 +4,18 @@
 {% block heading %}{{ item.name }} <span class="heading-id">#{{ item.id }}</span>{% endblock %}
 {% block theme %}yellow{% endblock %}
 
-{% block crumb %}<a class="crumb" href="/items_view">← Items</a>{% endblock %}
+{% block crumb %}<a class="crumb" href="{{ items_view_url }}">← Items</a>{% endblock %}
 
 {% block content %}
   <form method="post"
-    action="/edit/{{ item.id }}"
+    action="/edit/{{ item.id }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}"
     class="form-stack"
     data-item-intent="{{ item.intent.name }}"
     data-has-submissions="{{ 'true' if item.submissions else 'false' }}"
   >
     {% include 'items/_item_form_fields.html' %}
     <div class="form-actions">
-      <a href="/items_view" class="btn btn-link">Cancel</a>
+      <a href="{{ items_view_url }}" class="btn btn-link">Cancel</a>
       <button type="submit" class="btn btn-primary">Save changes</button>
     </div>
   </form>

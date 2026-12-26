@@ -122,6 +122,10 @@ def item_search_from_query(request: Request) -> ItemSearch:
 SearchQuery = Annotated[ItemSearch, Depends(item_search_from_query)]
 
 
+def items_view_url(return_query: str) -> str:
+    return f'/items_view?{return_query}' if return_query else '/items_view'
+
+
 @router.get('/', response_class=HTMLResponse)
 def read_root(request: Request) -> Response:
     return templates.TemplateResponse(request, 'index.html')
@@ -216,11 +220,12 @@ def submit_add_item_form(
 def delete_item(
     item_id: int,
     db: DbSession,
+    return_query: str = '',
 ) -> RedirectResponse:
     success = delete_item_by_id(db, item_id)
     if not success:
         raise HTTPException(status_code=404, detail='Item not found')
-    return RedirectResponse(url='/items_view', status_code=303)
+    return RedirectResponse(url=items_view_url(return_query), status_code=303)
 
 
 @router.get('/edit/{item_id}', response_class=HTMLResponse)
@@ -228,6 +233,7 @@ def open_edit_item_form(
     item_id: int,
     request: Request,
     db: DbSession,
+    return_query: str = '',
 ) -> Response:
     item = get_item(db, item_id)
     if item is None:
@@ -237,6 +243,8 @@ def open_edit_item_form(
         'edit_item.html',
         {
             'item': item,
+            'return_query': return_query,
+            'items_view_url': items_view_url(return_query),
             'qualifier_enum': Qualifier,
             'category_enum': Category,
             'language_enum': Language,
@@ -257,6 +265,7 @@ def submit_edit_item(
     edit_params: Annotated[ItemUpdate, Form()],
     db: DbSession,
     confirm_resub_removal: bool = False,
+    return_query: str = '',
 ) -> Response:
     try:
         edit_result = edit_item(
@@ -276,6 +285,8 @@ def submit_edit_item(
             'edit_item.html',
             {
                 'item': item,
+                'return_query': return_query,
+                'items_view_url': items_view_url(return_query),
                 'form_values': form_values,
                 'invalid_fields': e.fields if isinstance(e, InvalidFieldsError) else (),
                 'qualifier_enum': Qualifier,
@@ -290,7 +301,7 @@ def submit_edit_item(
                 'error_message': str(e),
             },
         )
-    return RedirectResponse('/items_view', status_code=edit_result)
+    return RedirectResponse(items_view_url(return_query), status_code=edit_result)
 
 
 @router.get('/submissions_summary_view', response_class=HTMLResponse)
