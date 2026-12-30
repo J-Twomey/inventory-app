@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Profit Breakdowns{% endblock %}
+{% block theme %}blue{% endblock %}
+{% block main_class %}analytics-page{% endblock %}
+{% block crumb %}<a class="crumb" href="/analytics">← Analytics</a>{% endblock %}
+{% block page_title %}<h1 class="sr-only">Profit Breakdowns</h1>{% endblock %}
+
+{% block content %}
+  <div class="chart-grid chart-grid-single">
+    <section class="chart-card">
+      <div class="chart-head">
+        <h2>Average Profit on Sold Items by Era (%)</h2>
+        <span class="muted">Weighted by total cost</span>
+      </div>
+      <div class="chart-plot">
+        <canvas id="era-chart" role="img" aria-label="Bar chart: Average Profit on Sold Items by Era (%)"></canvas>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script id="era-profits" type="application/json">{{ era_profits | tojson }}</script>
+  <script src="/static/js/vendor/chart-4.5.1.umd.min.js"></script>
+  <script type="module" src="/static/js/pages/profit_breakdowns.js"></script>
+{% endblock %}

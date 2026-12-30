@@ -1,7 +1,11 @@
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
+
+from .eras import Era, era_for_set
+from .item_enums import Language
 
 
 class Period(Enum):
@@ -103,3 +107,77 @@ def build_period_totals(
             ),
         )
     return totals
+
+
+@dataclass(frozen=True)
+class SetPurchases:
+    year: int
+    set_name: str
+    language: Language
+    amount: int
+
+
+@dataclass(frozen=True)
+class YearlyEraPurchases:
+    years: list[int]
+    by_era: dict[Era | None, list[int]]
+
+
+def build_yearly_era_purchases(set_purchases: Sequence[SetPurchases]) -> YearlyEraPurchases:
+    """
+    Totals per era for every year from the first purchase to the last. Every era is included, and
+    purchases without one are under None.
+    """
+    totals: Counter[tuple[Era | None, int]] = Counter()
+    for p in set_purchases:
+        totals[era_for_set(p.set_name, p.language), p.year] += p.amount
+
+    purchase_years = [p.year for p in set_purchases]
+    years = list(range(min(purchase_years), max(purchase_years) + 1)) if purchase_years else []
+    eras: list[Era | None] = [*Era, None]
+    return YearlyEraPurchases(
+        years=years,
+        by_era={era: [totals[era, year] for year in years] for era in eras},
+    )
+
+
+@dataclass(frozen=True)
+class SetProfits:
+    set_name: str
+    language: Language
+    net_jpy: int
+    total_cost: int
+    num_sold: int
+
+
+@dataclass(frozen=True)
+class EraProfit:
+    era: Era | None
+    net_jpy: int
+    total_cost: int
+    num_sold: int
+
+    @property
+    def percent(self) -> float:
+        """Average net percent of the sold items, weighted by their total cost"""
+        if self.total_cost == 0:
+            return 0.0
+        return round(100 * self.net_jpy / self.total_cost, 2)
+
+
+def build_era_profits(set_profits: Sequence[SetProfits]) -> list[EraProfit]:
+    """Eras without any sold items are left out"""
+    by_era: dict[Era | None, list[SetProfits]] = {}
+    for p in set_profits:
+        by_era.setdefault(era_for_set(p.set_name, p.language), []).append(p)
+
+    return [
+        EraProfit(
+            era=era,
+            net_jpy=sum(p.net_jpy for p in by_era[era]),
+            total_cost=sum(p.total_cost for p in by_era[era]),
+            num_sold=sum(p.num_sold for p in by_era[era]),
+        )
+        for era in [*Era, None]
+        if era in by_era
+    ]

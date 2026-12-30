@@ -3,11 +3,18 @@ from datetime import date
 import pytest
 
 from src.analytics import (
+    EraProfit,
     Period,
     PeriodTotals,
     SalesTotals,
+    SetProfits,
+    SetPurchases,
+    build_era_profits,
     build_period_totals,
+    build_yearly_era_purchases,
 )
+from src.eras import Era
+from src.item_enums import Language
 
 
 @pytest.mark.parametrize(
@@ -106,3 +113,63 @@ def test_period_totals_profit_loss_is_sales_minus_purchases() -> None:
 
 def test_period_totals_profit_loss_after_fees_subtracts_grading_fees() -> None:
     assert PeriodTotals('2026', 700, 500, 200, 50, 0).profit_loss_after_fees == -250
+
+
+def test_build_yearly_era_purchases_sums_sets_of_the_same_era() -> None:
+    totals = build_yearly_era_purchases(
+        [
+            SetPurchases(2026, 'Base Set', Language.JAPANESE, 100),
+            SetPurchases(2026, 'Jungle', Language.JAPANESE, 20),
+        ],
+    )
+    assert totals.by_era[Era.OLD_BACK] == [120]
+
+
+def test_build_yearly_era_purchases_puts_unmapped_sets_under_none() -> None:
+    totals = build_yearly_era_purchases(
+        [SetPurchases(2026, 'Not A Set', Language.JAPANESE, 100)],
+    )
+    assert totals.by_era[None] == [100]
+
+
+def test_build_yearly_era_purchases_includes_years_without_purchases() -> None:
+    totals = build_yearly_era_purchases(
+        [
+            SetPurchases(2024, 'Base Set', Language.JAPANESE, 100),
+            SetPurchases(2026, 'Base Set', Language.JAPANESE, 20),
+        ],
+    )
+    assert totals.years == [2024, 2025, 2026]
+    assert totals.by_era[Era.OLD_BACK] == [100, 0, 20]
+
+
+def test_build_yearly_era_purchases_without_purchases() -> None:
+    totals = build_yearly_era_purchases([])
+    assert totals.years == []
+    assert totals.by_era == {era: [] for era in [*Era, None]}
+
+
+def test_build_era_profits_weights_percent_by_total_cost() -> None:
+    profits = build_era_profits(
+        [
+            SetProfits('Base Set', Language.JAPANESE, net_jpy=2000, total_cost=1000, num_sold=1),
+            SetProfits('Jungle', Language.JAPANESE, net_jpy=0, total_cost=3000, num_sold=2),
+        ],
+    )
+    assert profits == [EraProfit(Era.OLD_BACK, net_jpy=2000, total_cost=4000, num_sold=3)]
+    assert profits[0].percent == 50
+
+
+def test_build_era_profits_orders_eras_with_none_last() -> None:
+    profits = build_era_profits(
+        [
+            SetProfits('Not A Set', Language.JAPANESE, net_jpy=1, total_cost=1, num_sold=1),
+            SetProfits('sv9', Language.JAPANESE, net_jpy=1, total_cost=1, num_sold=1),
+            SetProfits('Base Set', Language.JAPANESE, net_jpy=1, total_cost=1, num_sold=1),
+        ],
+    )
+    assert [p.era for p in profits] == [Era.OLD_BACK, Era.MODERN, None]
+
+
+def test_era_profit_percent_without_cost() -> None:
+    assert EraProfit(Era.MODERN, net_jpy=100, total_cost=0, num_sold=1).percent == 0

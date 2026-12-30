@@ -21,7 +21,7 @@ from sqlalchemy.orm import (
 )
 from sqlalchemy.sql.elements import ColumnElement
 
-from .analytics import SalesTotals
+from .analytics import SalesTotals, SetProfits, SetPurchases
 from .database import Base
 from .item_enums import (
     GradingCompany,
@@ -189,6 +189,34 @@ def get_monthly_purchases(db: Session) -> dict[date, int]:
     sums = select(func.sum(Item.purchase_price_for_totals + Item.import_fee))
     monthly_sums = _get_monthly_sums(db, Item.purchase_date, sums)
     return {month: total for month, (total,) in monthly_sums.items()}
+
+
+def get_yearly_purchases_by_set(db: Session) -> list[SetPurchases]:
+    """Purchase price + import fee of the items bought in each year, per set and language"""
+    year = extract('year', Item.purchase_date)
+    amount = func.sum(Item.purchase_price_for_totals + Item.import_fee)
+    statement = (
+        select(year, Item.set_name, Item.language, amount)
+        .where(Item.purchase_date.is_not(None))
+        .group_by(year, Item.set_name, Item.language)
+    )
+    return [SetPurchases(*row) for row in db.execute(statement)]
+
+
+def get_profits_by_set(db: Session) -> list[SetProfits]:
+    """Net profit, total cost and number of the sold items, per set and language"""
+    statement = (
+        select(
+            Item.set_name,
+            Item.language,
+            func.sum(Item.net_jpy),
+            func.sum(Item.total_cost),
+            func.count(),
+        )
+        .where(Item.net_jpy.is_not(None))
+        .group_by(Item.set_name, Item.language)
+    )
+    return [SetProfits(*row) for row in db.execute(statement)]
 
 
 def get_monthly_sales(db: Session) -> dict[date, SalesTotals]:

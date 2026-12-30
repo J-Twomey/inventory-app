@@ -16,6 +16,16 @@
   --loss-ink: #0B4A4A;
   --chart-fees: #E8853D;
 
+  --era-non_tcg: #257DE0;
+  --era-old_back: #E0601C;
+  --era-e_series: #00967A;
+  --era-adv_pcg: #B98000;
+  --era-middle_era: #D9548D;
+  --era-modern: #008A17;
+  --era-foreign: #6A4CE2;
+  --era-group: #39424F;
+  --era-none: #7D8794;
+
   --bg: #FFF8EC;
   --panel: #FFEBC8;
   --head: #FFE0AA;
@@ -1517,6 +1527,51 @@ main.viewport-fit {
   align-items: flex-start;
 }
 
+.page-header-titles:has(.analytics-nav) {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.analytics-nav {
+  display: flex;
+  gap: 12px;
+}
+
+.trapezium {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 144px;
+  height: 58px;
+  font: 700 15px/1.2 'Archivo', sans-serif;
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The outline is drawn in SVG because CSS borders can't follow slanted sides */
+.trapezium svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(4px 4px 0 var(--ink));
+}
+
+.trapezium:hover svg {
+  fill: var(--hover);
+}
+
+.trapezium span {
+  position: relative;
+}
+
 .analytics-toggles {
   display: flex;
   flex-direction: column;
@@ -1558,6 +1613,10 @@ main.viewport-fit {
   }
 }
 
+.chart-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .chart-card {
   display: flex;
   flex-direction: column;
@@ -1584,7 +1643,9 @@ main.viewport-fit {
 
 .chart-legend {
   display: flex;
-  gap: 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1600,7 +1661,7 @@ main.viewport-fit {
   height: 11px;
   margin-right: 6px;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--key-color, var(--accent));
 }
 
 .chart-key-fees::before {
@@ -1624,6 +1685,10 @@ main.viewport-fit {
     flex: 1;
     min-height: 0;
     grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-page .chart-grid-single {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .analytics-page .chart-plot {

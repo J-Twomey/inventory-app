@@ -26,7 +26,9 @@ from starlette.responses import Response
 
 from .analytics import (
     Period,
+    build_era_profits,
     build_period_totals,
+    build_yearly_era_purchases,
 )
 from .crud import (
     SubmissionNotFoundError,
@@ -63,16 +65,19 @@ from .crud import (
     get_newest_refunds,
     get_newest_remunerations,
     get_newest_submissions,
+    get_profits_by_set,
     get_refund,
     get_remuneration,
     get_total_number_of_expenses,
     get_total_number_of_refunds,
     get_total_number_of_remunerations,
     get_total_number_of_submissions,
+    get_yearly_purchases_by_set,
     search_for_grading_records,
     search_for_items,
 )
 from .database import get_db
+from .eras import Era
 from .errors import InvalidFieldsError
 from .helper_types import E
 from .item_enums import (
@@ -1094,6 +1099,52 @@ def analytics_data(
         'profit_loss_after_fees': [t.profit_loss_after_fees for t in totals],
         'misc': [t.misc for t in totals],
     }
+
+
+def era_names(era: Era | None) -> dict[str, str]:
+    """The key is used in the names of the CSS colours (--era-...)"""
+    if era is None:
+        return {'key': 'none', 'label': 'None'}
+    return {'key': era.name.lower(), 'label': era.value}
+
+
+@router.get('/purchase_breakdowns', response_class=HTMLResponse)
+def view_purchase_breakdowns(request: Request, db: DbSession) -> Response:
+    totals = build_yearly_era_purchases(get_yearly_purchases_by_set(db))
+    era_purchases = {
+        'labels': [str(year) for year in totals.years],
+        'eras': [
+            {
+                **era_names(era),
+                'purchases': purchases,
+            }
+            for era, purchases in totals.by_era.items()
+        ],
+    }
+    return templates.TemplateResponse(
+        request,
+        'purchase_breakdowns.html',
+        {'era_purchases': era_purchases},
+    )
+
+
+@router.get('/profit_breakdowns', response_class=HTMLResponse)
+def view_profit_breakdowns(request: Request, db: DbSession) -> Response:
+    era_profits = [
+        {
+            **era_names(p.era),
+            'percent': p.percent,
+            'net_jpy': p.net_jpy,
+            'total_cost': p.total_cost,
+            'num_sold': p.num_sold,
+        }
+        for p in build_era_profits(get_profits_by_set(db))
+    ]
+    return templates.TemplateResponse(
+        request,
+        'profit_breakdowns.html',
+        {'era_profits': era_profits},
+    )
 
 
 def slice_items(

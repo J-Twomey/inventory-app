@@ -10,7 +10,7 @@ from src import (
     models,
     schemas,
 )
-from src.analytics import SalesTotals
+from src.analytics import SalesTotals, SetProfits, SetPurchases
 from src.totals import ItemTotals
 
 from .conftest import (
@@ -312,6 +312,80 @@ def test_get_monthly_purchases_excludes_from_group_purchase_price(
     db_session.flush()
 
     assert crud.get_monthly_purchases(db_session) == {date(2026, 1, 1): 5}
+
+
+def test_get_yearly_purchases_by_set_groups_by_year_set_and_language(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    japanese, english = item_enums.Language.JAPANESE, item_enums.Language.ENGLISH
+    first, last = date(2026, 1, 1), date(2026, 12, 31)
+    db_session.add_all(
+        [
+            item_factory.get(1, purchase_date=first, purchase_price=1000, language=japanese),
+            item_factory.get(
+                2,
+                purchase_date=last,
+                purchase_price=200,
+                import_fee=30,
+                language=japanese,
+            ),
+            item_factory.get(3, purchase_date=last, purchase_price=4, language=english),
+            item_factory.get(
+                4,
+                purchase_date=last,
+                purchase_price=5,
+                language=japanese,
+                set_name='Jungle',
+            ),
+            item_factory.get(
+                5,
+                purchase_date=date(2025, 12, 31),
+                purchase_price=6,
+                language=japanese,
+            ),
+        ],
+    )
+    db_session.flush()
+
+    purchases = crud.get_yearly_purchases_by_set(db_session)
+
+    assert sorted(purchases, key=lambda p: p.amount) == [
+        SetPurchases(2026, 'Base Set', english, 4),
+        SetPurchases(2026, 'Jungle', japanese, 5),
+        SetPurchases(2025, 'Base Set', japanese, 6),
+        SetPurchases(2026, 'Base Set', japanese, 1230),
+    ]
+
+
+def test_get_yearly_purchases_by_set_excludes_from_group_purchase_price(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(
+        item_factory.get(
+            purchase_date=date(2026, 1, 1),
+            purchase_price=1000,
+            import_fee=5,
+            object_variant=item_enums.ObjectVariant.FROM_GROUP,
+        ),
+    )
+    db_session.flush()
+
+    assert [p.amount for p in crud.get_yearly_purchases_by_set(db_session)] == [5]
+
+
+def test_get_profits_by_set_leaves_out_unsold_items(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    sold = closed_item(item_factory)
+    db_session.add_all([sold, item_factory.get(idx=2)])
+    db_session.flush()
+
+    assert crud.get_profits_by_set(db_session) == [
+        SetProfits(sold.set_name, sold.language, net_jpy=329000, total_cost=1000, num_sold=1),
+    ]
 
 
 def test_get_monthly_sales_uses_sale_date(

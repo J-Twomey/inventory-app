@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block title %}Purchase Breakdowns{% endblock %}
+{% block theme %}blue{% endblock %}
+{% block main_class %}analytics-page{% endblock %}
+{% block crumb %}<a class="crumb" href="/analytics">← Analytics</a>{% endblock %}
+{% block page_title %}<h1 class="sr-only">Purchase Breakdowns</h1>{% endblock %}
+
+{% block page_actions %}
+  {# autocomplete=off stops the browser restoring the old choice when the page is reloaded #}
+  <form id="breakdown-controls" class="analytics-controls" autocomplete="off">
+    <div class="seg" role="radiogroup" aria-label="Show purchases as">
+      <label><input type="radio" name="unit" value="yen" checked>¥</label>
+      <label><input type="radio" name="unit" value="percent">%</label>
+    </div>
+  </form>
+{% endblock %}
+
+{% block content %}
+  <div class="chart-grid chart-grid-single">
+    <section class="chart-card">
+      <div class="chart-head">
+        <h2>Yearly Purchases by Era (JPY)</h2>
+        <div class="chart-legend">
+          {% for era in era_purchases.eras %}
+            <span class="chart-key" style="--key-color: var(--era-{{ era.key }})">{{ era.label }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="chart-plot">
+        <canvas id="era-chart" role="img" aria-label="Stacked bar chart: Yearly Purchases by Era (JPY)"></canvas>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script id="era-purchases" type="application/json">{{ era_purchases | tojson }}</script>
+  <script src="/static/js/vendor/chart-4.5.1.umd.min.js"></script>
+  <script type="module" src="/static/js/pages/purchase_breakdowns.js"></script>
+{% endblock %}

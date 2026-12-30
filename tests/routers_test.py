@@ -2595,6 +2595,52 @@ def test_view_analytics(client: TestClient) -> None:
     assert response.status_code == 200
 
 
+def test_view_analytics_links_to_purchase_breakdowns(client: TestClient) -> None:
+    assert 'href="/purchase_breakdowns"' in client.get('/analytics').text
+
+
+def test_view_purchase_breakdowns_without_items(client: TestClient) -> None:
+    assert client.get('/purchase_breakdowns').status_code == 200
+
+
+def test_view_purchase_breakdowns_contains_era_totals(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(
+        item_factory.get(
+            set_name='Not A Set',
+            language=item_enums.Language.JAPANESE,
+            purchase_price=1234,
+        ),
+    )
+    db_session.flush()
+
+    response = client.get('/purchase_breakdowns')
+
+    assert '{"key": "none", "label": "None", "purchases": [1234]}' in response.text
+
+
+def test_view_analytics_links_to_profit_breakdowns(client: TestClient) -> None:
+    assert 'href="/profit_breakdowns"' in client.get('/analytics').text
+
+
+def test_view_profit_breakdowns_without_items(client: TestClient) -> None:
+    assert client.get('/profit_breakdowns').status_code == 200
+
+
+def test_view_profit_breakdowns_contains_era_percent(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(closed_item(item_factory))
+    db_session.flush()
+
+    assert '"percent": 32900.0' in client.get('/profit_breakdowns').text
+
+
 def test_analytics_data_returns_a_value_per_label(
     client: TestClient,
     db_session: Session,
