@@ -16,8 +16,7 @@
     id="edit-grading-record-form"
     action="/grading_record_edit/{{ record.id }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}"
     class="form-stack form-narrow"
-    data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}"
-  >
+    data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}">
     <section class="card">
       <h2 class="card-title">Grading record</h2>
       <div class="card-fields-2">

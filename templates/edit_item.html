@@ -11,8 +11,7 @@
     action="/edit/{{ item.id }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}"
     class="form-stack"
     data-item-intent="{{ item.intent.name }}"
-    data-has-submissions="{{ 'true' if item.submissions else 'false' }}"
-  >
+    data-has-submissions="{{ 'true' if item.submissions else 'false' }}">
     {% include 'items/_item_form_fields.html' %}
     <div class="form-actions">
       <a href="{{ items_view_url }}" class="btn btn-link">Cancel</a>
