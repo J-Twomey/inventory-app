@@ -1,7 +1,10 @@
+import { initAnalyticsHotkeys } from '../helpers/analytics_hotkeys.js';
+
 const { Chart } = window;
 
 const form = document.getElementById('analytics-controls');
 const includeFees = document.getElementById('include-fees');
+const includeMisc = document.getElementById('include-misc');
 const feesLegend = document.getElementById('fees-legend');
 const showValues = document.getElementById('show-values');
 const errorMessage = document.getElementById('analytics-error');
@@ -180,14 +183,18 @@ const charts = [...document.querySelectorAll('canvas[data-series]')].map((canvas
 let pending = null;
 let totals = null;
 
+function profitLoss() {
+  const values = includeFees.checked ? totals.profit_loss_after_fees : totals.profit_loss;
+  return includeMisc.checked ? values.map((value, i) => value + totals.misc[i]) : values;
+}
+
 function renderCharts() {
   if (!totals) return;
   const withFees = includeFees.checked;
   feesLegend.hidden = !withFees;
   charts.forEach(({ series, chart }) => {
-    const key = series === 'profit_loss' && withFees ? 'profit_loss_after_fees' : series;
     chart.data.labels = totals.labels;
-    chart.data.datasets[0].data = totals[key];
+    chart.data.datasets[0].data = series === 'profit_loss' ? profitLoss() : totals[series];
     if (series === 'purchases') {
       chart.data.datasets[1].data = totals.grading_fees;
       chart.setDatasetVisibility(1, withFees);
@@ -218,7 +225,7 @@ async function loadCharts() {
 }
 
 form.addEventListener('change', (e) => {
-  if (e.target === showValues || e.target === includeFees) {
+  if ([showValues, includeFees, includeMisc].includes(e.target)) {
     renderCharts();
   } else {
     loadCharts();
@@ -228,6 +235,8 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   loadCharts();
 });
+
+initAnalyticsHotkeys(form);
 
 // The canvas doesn't redraw by itself when the web font arrives
 await document.fonts.ready;

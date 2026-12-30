@@ -2617,6 +2617,7 @@ def test_analytics_data_returns_a_value_per_label(
         'profit_loss': [329000],
         'grading_fees': [0],
         'profit_loss_after_fees': [329000],
+        'misc': [0],
     }
 
 

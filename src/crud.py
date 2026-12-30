@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
@@ -214,6 +215,19 @@ def get_monthly_grading_fees(db: Session) -> dict[date, int]:
     )
     monthly_sums = _get_monthly_sums(db, Submission.return_date, sums)
     return {month: total for month, (total,) in monthly_sums.items()}
+
+
+def get_monthly_misc(db: Session) -> dict[date, int]:
+    """Remunerations minus refunds and expenses in each month, keyed by its first day"""
+    totals: Counter[date] = Counter()
+    for date_column, amount in (
+        (Remuneration.remuneration_date, Remuneration.remuneration_amount_jpy),
+        (Refund.refund_date, -Refund.refund_amount_jpy),
+        (Expense.expense_date, -Expense.cost_jpy),
+    ):
+        monthly_sums = _get_monthly_sums(db, date_column, select(func.sum(amount)))
+        totals.update({month: total for month, (total,) in monthly_sums.items()})
+    return dict(totals)
 
 
 def delete_item_by_id(

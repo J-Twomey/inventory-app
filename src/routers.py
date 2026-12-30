@@ -56,6 +56,7 @@ from .crud import (
     get_item_totals,
     get_max_sub_number,
     get_monthly_grading_fees,
+    get_monthly_misc,
     get_monthly_purchases,
     get_monthly_sales,
     get_newest_expenses,
@@ -131,6 +132,7 @@ class AnalyticsData(TypedDict):
     profit_loss: list[int]
     grading_fees: list[int]
     profit_loss_after_fees: list[int]
+    misc: list[int]
 
 
 def search_params_from_query(
@@ -1077,6 +1079,7 @@ def analytics_data(
         get_monthly_purchases(db),
         get_monthly_sales(db),
         get_monthly_grading_fees(db),
+        get_monthly_misc(db),
         period,
         columns,
         date.today(),  # noqa: DTZ011
@@ -1089,6 +1092,7 @@ def analytics_data(
         'profit_loss': [t.profit_loss for t in totals],
         'grading_fees': [t.grading_fees for t in totals],
         'profit_loss_after_fees': [t.profit_loss_after_fees for t in totals],
+        'misc': [t.misc for t in totals],
     }
 
 

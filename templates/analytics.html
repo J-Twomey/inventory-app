@@ -3,18 +3,25 @@
 {% block title %}Analytics{% endblock %}
 {% block theme %}blue{% endblock %}
 {% block main_class %}analytics-page{% endblock %}
+{% block page_title %}<h1 class="sr-only">Analytics</h1>{% endblock %}
 
 {% block page_actions %}
   {# autocomplete=off stops the browser restoring old choices when the page is reloaded #}
   <form id="analytics-controls" class="analytics-controls" autocomplete="off">
-    <label class="check">
-      <input type="checkbox" id="include-fees">
-      Include grading fees
-    </label>
-    <label class="check">
-      <input type="checkbox" id="show-values" checked>
-      Show values
-    </label>
+    <div class="analytics-toggles">
+      <label class="check">
+        <input type="checkbox" id="include-fees">
+        Include grading fees
+      </label>
+      <label class="check" title="Adds remunerations and subtracts refunds and expenses in Total Profit/Loss">
+        <input type="checkbox" id="include-misc">
+        Include misc.
+      </label>
+      <label class="check">
+        <input type="checkbox" id="show-values" checked>
+        Show values
+      </label>
+    </div>
     <label class="columns-control">
       Show
       <input class="in" type="number" name="columns" min="1" max="{{ max_columns }}" step="1"

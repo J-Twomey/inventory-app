@@ -387,6 +387,61 @@ def test_get_monthly_grading_fees_leaves_out_incomplete_records(
     assert crud.get_monthly_grading_fees(db_session) == {}
 
 
+def test_get_monthly_misc_adds_remunerations(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+) -> None:
+    db_session.add(remuneration_factory.get(remuneration_amount_jpy=15000))
+    db_session.flush()
+
+    assert crud.get_monthly_misc(db_session) == {date(2026, 3, 1): 15000}
+
+
+def test_get_monthly_misc_subtracts_refunds_in_jpy(
+    db_session: Session,
+    refund_factory: RefundFactory,
+) -> None:
+    db_session.add(refund_factory.get(refund_amount_usd=100.0, usd_to_jpy_rate=150.0))
+    db_session.flush()
+
+    assert crud.get_monthly_misc(db_session) == {date(2026, 3, 1): -15000}
+
+
+def test_get_monthly_misc_subtracts_expenses(
+    db_session: Session,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add(expense_factory.get(cost_jpy=1000))
+    db_session.flush()
+
+    assert crud.get_monthly_misc(db_session) == {date(2026, 3, 1): -1000}
+
+
+def test_get_monthly_misc_nets_amounts_by_month(
+    db_session: Session,
+    remuneration_factory: RemunerationFactory,
+    refund_factory: RefundFactory,
+    expense_factory: ExpenseFactory,
+) -> None:
+    db_session.add_all(
+        [
+            remuneration_factory.get(
+                remuneration_amount_jpy=20000,
+                remuneration_date=date(2026, 3, 1),
+            ),
+            refund_factory.get(refund_amount_usd=100.0, refund_date=date(2026, 3, 31)),
+            expense_factory.get(idx=1, cost_jpy=1000, expense_date=date(2026, 3, 15)),
+            expense_factory.get(idx=2, cost_jpy=300, expense_date=date(2026, 4, 1)),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_monthly_misc(db_session) == {
+        date(2026, 3, 1): 4000,
+        date(2026, 4, 1): -300,
+    }
+
+
 def test_get_item_totals_no_items(db_session: Session) -> None:
     assert crud.get_item_totals(db_session) == ItemTotals(0, 0, 0, 0, 0, 0, 0.0)
 

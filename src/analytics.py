@@ -44,6 +44,7 @@ class PeriodTotals:
     sales: int
     profit_on_sales: int
     grading_fees: int
+    misc: int
 
     @property
     def profit_loss(self) -> int:
@@ -58,19 +59,26 @@ def build_period_totals(
     monthly_purchases: Mapping[date, int],
     monthly_sales: Mapping[date, SalesTotals],
     monthly_grading_fees: Mapping[date, int],
+    monthly_misc: Mapping[date, int],
     period: Period,
     num_columns: int,
     today: date,
 ) -> list[PeriodTotals]:
     """
     Totals for the num_columns periods ending with today's, oldest first. Periods before the
-    first purchase, sale or grading fee are left out, so there can be fewer than num_columns.
+    first purchase, sale, grading fee or misc. amount are left out, so there can be fewer than
+    num_columns.
     """
     last = period.index_of(today)
     first_with_data = min(
         (
             period.index_of(month)
-            for month in [*monthly_purchases, *monthly_sales, *monthly_grading_fees]
+            for month in [
+                *monthly_purchases,
+                *monthly_sales,
+                *monthly_grading_fees,
+                *monthly_misc,
+            ]
         ),
         default=last,
     )
@@ -91,6 +99,7 @@ def build_period_totals(
                 sales=sum(s.return_jpy for s in sales),
                 profit_on_sales=sum(s.net_jpy for s in sales),
                 grading_fees=sum_months(monthly_grading_fees, index),
+                misc=sum_months(monthly_misc, index),
             ),
         )
     return totals

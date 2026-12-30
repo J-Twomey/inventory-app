@@ -1513,6 +1513,24 @@ main.viewport-fit {
   gap: 12px 20px;
 }
 
+.analytics-page .page-header {
+  align-items: flex-start;
+}
+
+.analytics-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.analytics-toggles .check {
+  line-height: 18px;
+}
+
+.analytics-toggles .check input {
+  margin-block: 0;
+}
+
 .columns-control {
   display: flex;
   align-items: center;
@@ -1521,11 +1539,11 @@ main.viewport-fit {
 }
 
 .columns-control .in {
-  width: 76px;
+  width: 62px;
 }
 
 .analytics-controls .seg label {
-  min-width: 84px;
+  min-width: 70px;
 }
 
 .chart-grid {
