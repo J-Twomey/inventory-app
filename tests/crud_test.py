@@ -10,6 +10,7 @@ from src import (
     models,
     schemas,
 )
+from src.analytics import SalesTotals
 from src.totals import ItemTotals
 
 from .conftest import (
@@ -270,6 +271,120 @@ def test_get_item_totals_total_cost_excludes_from_group_purchase_price(
     db_session.flush()
 
     assert crud.get_item_totals(db_session).total_cost == 1105
+
+
+def test_get_monthly_purchases_sums_price_and_import_fee_by_month(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(1, purchase_date=date(2026, 1, 1), purchase_price=1000),
+            item_factory.get(
+                2,
+                purchase_date=date(2026, 1, 31),
+                purchase_price=200,
+                import_fee=30,
+            ),
+            item_factory.get(3, purchase_date=date(2025, 1, 5), purchase_price=4),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_monthly_purchases(db_session) == {
+        date(2025, 1, 1): 4,
+        date(2026, 1, 1): 1230,
+    }
+
+
+def test_get_monthly_purchases_excludes_from_group_purchase_price(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(
+        item_factory.get(
+            purchase_date=date(2026, 1, 1),
+            purchase_price=1000,
+            import_fee=5,
+            object_variant=item_enums.ObjectVariant.FROM_GROUP,
+        ),
+    )
+    db_session.flush()
+
+    assert crud.get_monthly_purchases(db_session) == {date(2026, 1, 1): 5}
+
+
+def test_get_monthly_sales_uses_sale_date(
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add_all([closed_item(item_factory), item_factory.get(idx=2)])
+    db_session.flush()
+
+    assert crud.get_monthly_sales(db_session) == {
+        date(2026, 2, 1): SalesTotals(return_jpy=330000, net_jpy=329000),
+    }
+
+
+def test_get_monthly_grading_fees_sums_all_companies_by_return_month(
+    db_session: Session,
+    item_factory: ItemFactory,
+    submission_factory: SubmissionFactory,
+    grading_record_factory: GradingRecordFactory,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1),
+            submission_factory.get(
+                idx=1,
+                submission_number=1,
+                submission_date=date(2025, 11, 1),
+                return_date=date(2026, 1, 31),
+            ),
+            submission_factory.get(
+                idx=2,
+                submission_number=2,
+                submission_company=item_enums.GradingCompany.CGC,
+                return_date=date(2026, 1, 1),
+            ),
+            grading_record_factory.get(idx=1, item_id=1, submission_id=1, grading_fee=3000),
+            grading_record_factory.get(idx=2, item_id=1, submission_id=2, grading_fee=200),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_monthly_grading_fees(db_session) == {date(2026, 1, 1): 3200}
+
+
+@pytest.mark.parametrize(
+    ('return_date', 'grading_fee'),
+    [
+        pytest.param(None, 3000, id='no_return_date'),
+        pytest.param(date(2026, 1, 1), None, id='no_fee'),
+    ],
+)
+def test_get_monthly_grading_fees_leaves_out_incomplete_records(
+    db_session: Session,
+    item_factory: ItemFactory,
+    submission_factory: SubmissionFactory,
+    grading_record_factory: GradingRecordFactory,
+    return_date: date | None,
+    grading_fee: int | None,
+) -> None:
+    db_session.add_all(
+        [
+            item_factory.get(idx=1),
+            submission_factory.get(
+                idx=1,
+                submission_date=date(2025, 11, 1),
+                return_date=return_date,
+            ),
+            grading_record_factory.get(item_id=1, submission_id=1, grading_fee=grading_fee),
+        ],
+    )
+    db_session.flush()
+
+    assert crud.get_monthly_grading_fees(db_session) == {}
 
 
 def test_get_item_totals_no_items(db_session: Session) -> None:

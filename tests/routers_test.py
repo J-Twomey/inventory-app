@@ -2584,3 +2584,52 @@ def test_delete_item_redirects_to_search(
         follow_redirects=False,
     )
     assert response.headers['location'] == '/items_view?name=MATCH'
+
+
+def test_read_root_links_to_analytics(client: TestClient) -> None:
+    assert 'href="/analytics"' in client.get('/').text
+
+
+def test_view_analytics(client: TestClient) -> None:
+    response = client.get('/analytics')
+    assert response.status_code == 200
+
+
+def test_analytics_data_returns_a_value_per_label(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    today = date.today()  # noqa: DTZ011
+    item = closed_item(item_factory)
+    item.purchase_date = today
+    item.sale_date = today
+    db_session.add(item)
+    db_session.flush()
+
+    response = client.get('/analytics_data', params={'period': 'year', 'columns': 12})
+
+    assert response.json() == {
+        'labels': [str(today.year)],
+        'purchases': [1000],
+        'sales': [330000],
+        'profit_on_sales': [329000],
+        'profit_loss': [329000],
+        'grading_fees': [0],
+        'profit_loss_after_fees': [329000],
+    }
+
+
+@pytest.mark.parametrize(
+    'params',
+    [
+        pytest.param({'columns': 0}, id='no_columns'),
+        pytest.param({'columns': routers.MAX_ANALYTICS_COLUMNS + 1}, id='too_many_columns'),
+        pytest.param({'period': 'week'}, id='unknown_period'),
+    ],
+)
+def test_analytics_data_rejects_invalid_params(
+    client: TestClient,
+    params: dict[str, str | int],
+) -> None:
+    assert client.get('/analytics_data', params=params).status_code == 422

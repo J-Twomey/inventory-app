@@ -5,6 +5,7 @@ from sqlalchemy import (
     and_,
     case,
     desc,
+    extract,
     func,
     literal,
     select,
@@ -14,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from .analytics import SalesTotals
 from .database import Base
 from .item_enums import (
     GradingCompany,
@@ -132,6 +134,49 @@ def get_item_totals(db: Session, search_params: ItemSearch | None = None) -> Ite
         sold_cost=int(row[5]),
         sale_total_usd=round(row[6], 2),
     )
+
+
+def get_monthly_purchases(db: Session) -> dict[date, int]:
+    """Purchase price + import fee of the items bought in each month, keyed by its first day"""
+    year = extract('year', Item.purchase_date)
+    month = extract('month', Item.purchase_date)
+    statement = select(
+        year,
+        month,
+        func.sum(Item.purchase_price_for_totals + Item.import_fee),
+    ).group_by(year, month)
+    return {date(y, m, 1): int(total) for y, m, total in db.execute(statement)}
+
+
+def get_monthly_sales(db: Session) -> dict[date, SalesTotals]:
+    """Return and net profit of the items sold in each month, keyed by its first day"""
+    year = extract('year', Item.sale_date)
+    month = extract('month', Item.sale_date)
+    statement = (
+        select(year, month, func.sum(Item.return_jpy), func.sum(Item.net_jpy))
+        .where(Item.sale_date.is_not(None), Item.return_jpy.is_not(None))
+        .group_by(year, month)
+    )
+    return {
+        date(y, m, 1): SalesTotals(return_jpy=int(return_jpy), net_jpy=int(net_jpy))
+        for y, m, return_jpy, net_jpy in db.execute(statement)
+    }
+
+
+def get_monthly_grading_fees(db: Session) -> dict[date, int]:
+    """
+    Grading fees of the submissions returned in each month, keyed by its first day. Submissions
+    without a return date are left out.
+    """
+    year = extract('year', Submission.return_date)
+    month = extract('month', Submission.return_date)
+    statement = (
+        select(year, month, func.sum(GradingRecord.grading_fee))
+        .join(GradingRecord.submission)
+        .where(Submission.return_date.is_not(None), GradingRecord.grading_fee.is_not(None))
+        .group_by(year, month)
+    )
+    return {date(y, m, 1): int(total) for y, m, total in db.execute(statement)}
 
 
 def delete_item_by_id(

@@ -14,6 +14,7 @@
   --gain-ink: #0E4A14;
   --loss-bg: #A6F0F0;
   --loss-ink: #0B4A4A;
+  --chart-fees: #E8853D;
 
   --bg: #FFF8EC;
   --panel: #FFEBC8;
@@ -1489,6 +1490,11 @@ main.viewport-fit {
   box-shadow: var(--shadow);
 }
 
+/* A card left alone on the last row fills it */
+.landing-card:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
+}
+
 .landing-card h2 {
   font-size: 26px;
   font-weight: 800;
@@ -1496,6 +1502,97 @@ main.viewport-fit {
 
 .landing-card .page-actions .btn {
   flex: 1;
+}
+
+/* ---------- Analytics ---------- */
+
+.analytics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.columns-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.columns-control .in {
+  width: 76px;
+}
+
+.analytics-controls .seg label {
+  min-width: 84px;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border: var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.chart-card h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chart-legend[hidden] {
+  display: none;
+}
+
+.chart-key::before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.chart-key-fees::before {
+  background: var(--chart-fees);
+}
+
+/* 340px is everything on the page other than the two rows of plots, so both rows fit the window */
+.chart-plot {
+  position: relative;
+  height: max(220px, calc((100vh - 340px) / 2));
 }
 
 /* ---------- Dialogs & messages ---------- */

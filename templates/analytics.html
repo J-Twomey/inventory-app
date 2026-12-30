@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Analytics{% endblock %}
+{% block theme %}blue{% endblock %}
+
+{% block page_actions %}
+  {# autocomplete=off stops the browser restoring old choices when the page is reloaded #}
+  <form id="analytics-controls" class="analytics-controls" autocomplete="off">
+    <label class="check">
+      <input type="checkbox" id="include-fees">
+      Include grading fees
+    </label>
+    <label class="check">
+      <input type="checkbox" id="show-values" checked>
+      Show values
+    </label>
+    <label class="columns-control">
+      Show
+      <input class="in" type="number" name="columns" min="1" max="{{ max_columns }}" step="1"
+        value="{{ default_columns }}" required>
+      columns
+    </label>
+    <div class="seg" role="radiogroup" aria-label="Group by">
+      {% for period in period_enum %}
+        <label>
+          <input type="radio" name="period" value="{{ period.value }}" {% if period == default_period %}checked{% endif %}>
+          {{ period | enum }}
+        </label>
+      {% endfor %}
+    </div>
+  </form>
+{% endblock %}
+
+{% block content %}
+  <p id="analytics-error" role="alert" hidden>Couldn’t load the charts. Reload the page to try again.</p>
+
+  <div class="chart-grid">
+    {% for title, series in [
+      ('Total Purchases (JPY)', 'purchases'),
+      ('Total Sales (JPY)', 'sales'),
+      ('Total Profit on Sales (JPY)', 'profit_on_sales'),
+      ('Total Profit/Loss (JPY)', 'profit_loss'),
+    ] %}
+      <section class="chart-card">
+        <div class="chart-head">
+          <h2>{{ title }}</h2>
+          {% if series == 'purchases' %}
+            <div id="fees-legend" class="chart-legend" hidden>
+              <span class="chart-key">Purchases</span>
+              <span class="chart-key chart-key-fees">Grading fees</span>
+            </div>
+          {% endif %}
+        </div>
+        <div class="chart-plot">
+          <canvas data-series="{{ series }}" role="img" aria-label="Bar chart: {{ title }}"></canvas>
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/vendor/chart-4.5.1.umd.min.js"></script>
+  <script type="module" src="/static/js/pages/analytics.js"></script>
+{% endblock %}

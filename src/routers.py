@@ -12,6 +12,7 @@ from fastapi import (
     Depends,
     Form,
     HTTPException,
+    Query,
     Request,
 )
 from fastapi.responses import (
@@ -23,6 +24,10 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from starlette.responses import Response
 
+from .analytics import (
+    Period,
+    build_period_totals,
+)
 from .crud import (
     SubmissionNotFoundError,
     SubmissionNumberConflictError,
@@ -50,6 +55,9 @@ from .crud import (
     get_item,
     get_item_totals,
     get_max_sub_number,
+    get_monthly_grading_fees,
+    get_monthly_purchases,
+    get_monthly_sales,
     get_newest_expenses,
     get_newest_refunds,
     get_newest_remunerations,
@@ -110,6 +118,19 @@ templates = Jinja2Templates(directory='templates')
 templates.env.globals['DEV_MODE'] = os.getenv('DEV_MODE') == '1'
 router = APIRouter()
 DbSession = Annotated[Session, Depends(get_db)]
+
+DEFAULT_ANALYTICS_COLUMNS = 12
+MAX_ANALYTICS_COLUMNS = 120
+
+
+class AnalyticsData(TypedDict):
+    labels: list[str]
+    purchases: list[int]
+    sales: list[int]
+    profit_on_sales: list[int]
+    profit_loss: list[int]
+    grading_fees: list[int]
+    profit_loss_after_fees: list[int]
 
 
 def search_params_from_query(
@@ -1030,6 +1051,45 @@ def submit_edit_expense(
             },
         )
     return RedirectResponse('/expenses_view', status_code=edit_result)
+
+
+@router.get('/analytics', response_class=HTMLResponse)
+def view_analytics(request: Request) -> Response:
+    return templates.TemplateResponse(
+        request,
+        'analytics.html',
+        {
+            'period_enum': Period,
+            'default_period': Period.YEAR,
+            'default_columns': DEFAULT_ANALYTICS_COLUMNS,
+            'max_columns': MAX_ANALYTICS_COLUMNS,
+        },
+    )
+
+
+@router.get('/analytics_data')
+def analytics_data(
+    db: DbSession,
+    period: Period = Period.YEAR,
+    columns: Annotated[int, Query(ge=1, le=MAX_ANALYTICS_COLUMNS)] = DEFAULT_ANALYTICS_COLUMNS,
+) -> AnalyticsData:
+    totals = build_period_totals(
+        get_monthly_purchases(db),
+        get_monthly_sales(db),
+        get_monthly_grading_fees(db),
+        period,
+        columns,
+        date.today(),  # noqa: DTZ011
+    )
+    return {
+        'labels': [t.label for t in totals],
+        'purchases': [t.purchases for t in totals],
+        'sales': [t.sales for t in totals],
+        'profit_on_sales': [t.profit_on_sales for t in totals],
+        'profit_loss': [t.profit_loss for t in totals],
+        'grading_fees': [t.grading_fees for t in totals],
+        'profit_loss_after_fees': [t.profit_loss_after_fees for t in totals],
+    }
 
 
 def slice_items(
