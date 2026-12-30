@@ -125,11 +125,8 @@ class ItemCreate(ItemBase):
     list_type: Annotated[ListingType, enum_by_name(ListingType)]
     object_variant: Annotated[ObjectVariant, enum_by_name(ObjectVariant)]
 
-    def to_model_kwargs(
-        self,
-        exclude: set[str] | None = None,
-    ) -> dict[str, Any]:
-        return self.model_dump(exclude=exclude)
+    def to_model_kwargs(self) -> dict[str, Any]:
+        return self.model_dump()
 
     @model_validator(mode='after')
     def check_required_fields_based_on_status(self) -> Self:

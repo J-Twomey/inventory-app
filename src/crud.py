@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 from datetime import date
+from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy import (
-    and_,
+    Select,
     case,
     desc,
     extract,
@@ -12,7 +14,10 @@ from sqlalchemy import (
     tuple_,
 )
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import (
+    InstrumentedAttribute,
+    Session,
+)
 from sqlalchemy.sql.elements import ColumnElement
 
 from .analytics import SalesTotals
@@ -79,34 +84,65 @@ from .validators import (
 )
 
 
+def _create[M: Base](db: Session, model: type[M], data: SupportsModelKwargs) -> M:
+    record = model(**data.to_model_kwargs())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def _get_page[M: Base](
+    db: Session,
+    model: type[M],
+    skip: int,
+    limit: int,
+    *order_by: ColumnElement[Any],
+) -> list[M]:
+    return db.query(model).order_by(*order_by).offset(skip).limit(limit).all()
+
+
+def _count(db: Session, model: type[Base]) -> int:
+    return db.query(model).count()
+
+
+def _edit(
+    db: Session,
+    record: Base | None,
+    update: SupportsModelKwargs,
+    create_schema: type[BaseModel],
+) -> int:
+    if record is None:
+        return 404
+    check_required_fields_not_removed(update, create_schema)
+    perform_update(record, update)
+    db.commit()
+    db.refresh(record)
+    return 303
+
+
+def _delete(db: Session, record: Base | None) -> bool:
+    if record is None:
+        return False
+    db.delete(record)
+    db.commit()
+    return True
+
+
 def create_item(
     db: Session,
     item: ItemCreate,
 ) -> Item:
     check_new_item_not_submitted(item)
     check_new_item_resub_has_grade(item)
-    item_data = item.to_model_kwargs(
-        exclude={
-            'total_cost',
-            'total_fees',
-            'sale_return',
-            'return_jpy',
-            'net_jpy',
-            'net_percent',
-        },
-    )
-    db_item = Item(**item_data)
-    db.add(db_item)
-    db.commit()
-    db.refresh(db_item)
-    return db_item
+    return _create(db, Item, item)
 
 
 def get_item(
     db: Session,
     item_id: int,
 ) -> Item | None:
-    return db.query(Item).filter(Item.id == item_id).first()
+    return db.get(Item, item_id)
 
 
 def get_item_totals(db: Session, search_params: ItemSearch | None = None) -> ItemTotals:
@@ -122,8 +158,7 @@ def get_item_totals(db: Session, search_params: ItemSearch | None = None) -> Ite
         func.coalesce(func.sum(case((sold_in_usd, Item.sale_total))), 0),
     )
     filters = item_search_filters(search_params)
-    if filters:
-        statement = statement.where(and_(*filters))
+    statement = statement.where(*filters)
     row = db.execute(statement).one()
     return ItemTotals(
         purchase_price=int(row[0]),
@@ -136,30 +171,34 @@ def get_item_totals(db: Session, search_params: ItemSearch | None = None) -> Ite
     )
 
 
+def _get_monthly_sums(
+    db: Session,
+    date_column: InstrumentedAttribute[Any],
+    sums: Select[Any],
+) -> dict[date, list[int]]:
+    """Runs sums once per month of date_column, keyed by the month's first day"""
+    year = extract('year', date_column)
+    month = extract('month', date_column)
+    statement = sums.add_columns(year, month).where(date_column.is_not(None)).group_by(year, month)
+    return {date(y, m, 1): list(map(int, row)) for *row, y, m in db.execute(statement)}
+
+
 def get_monthly_purchases(db: Session) -> dict[date, int]:
     """Purchase price + import fee of the items bought in each month, keyed by its first day"""
-    year = extract('year', Item.purchase_date)
-    month = extract('month', Item.purchase_date)
-    statement = select(
-        year,
-        month,
-        func.sum(Item.purchase_price_for_totals + Item.import_fee),
-    ).group_by(year, month)
-    return {date(y, m, 1): int(total) for y, m, total in db.execute(statement)}
+    sums = select(func.sum(Item.purchase_price_for_totals + Item.import_fee))
+    monthly_sums = _get_monthly_sums(db, Item.purchase_date, sums)
+    return {month: total for month, (total,) in monthly_sums.items()}
 
 
 def get_monthly_sales(db: Session) -> dict[date, SalesTotals]:
     """Return and net profit of the items sold in each month, keyed by its first day"""
-    year = extract('year', Item.sale_date)
-    month = extract('month', Item.sale_date)
-    statement = (
-        select(year, month, func.sum(Item.return_jpy), func.sum(Item.net_jpy))
-        .where(Item.sale_date.is_not(None), Item.return_jpy.is_not(None))
-        .group_by(year, month)
+    sums = select(func.sum(Item.return_jpy), func.sum(Item.net_jpy)).where(
+        Item.return_jpy.is_not(None),
     )
+    monthly_sums = _get_monthly_sums(db, Item.sale_date, sums)
     return {
-        date(y, m, 1): SalesTotals(return_jpy=int(return_jpy), net_jpy=int(net_jpy))
-        for y, m, return_jpy, net_jpy in db.execute(statement)
+        month: SalesTotals(return_jpy=return_jpy, net_jpy=net_jpy)
+        for month, (return_jpy, net_jpy) in monthly_sums.items()
     }
 
 
@@ -168,27 +207,20 @@ def get_monthly_grading_fees(db: Session) -> dict[date, int]:
     Grading fees of the submissions returned in each month, keyed by its first day. Submissions
     without a return date are left out.
     """
-    year = extract('year', Submission.return_date)
-    month = extract('month', Submission.return_date)
-    statement = (
-        select(year, month, func.sum(GradingRecord.grading_fee))
+    sums = (
+        select(func.sum(GradingRecord.grading_fee))
         .join(GradingRecord.submission)
-        .where(Submission.return_date.is_not(None), GradingRecord.grading_fee.is_not(None))
-        .group_by(year, month)
+        .where(GradingRecord.grading_fee.is_not(None))
     )
-    return {date(y, m, 1): int(total) for y, m, total in db.execute(statement)}
+    monthly_sums = _get_monthly_sums(db, Submission.return_date, sums)
+    return {month: total for month, (total,) in monthly_sums.items()}
 
 
 def delete_item_by_id(
     db: Session,
     item_id: int,
 ) -> bool:
-    item = get_item(db, item_id)
-    if item is None:
-        return False
-    db.delete(item)
-    db.commit()
-    return True
+    return _delete(db, get_item(db, item_id))
 
 
 def item_search_filters(search_params: ItemSearch | None) -> list[ColumnElement[bool]]:
@@ -208,16 +240,14 @@ def search_for_items(
     if before_id is not None:
         filters.append(Item.id < before_id)
     statement = select(Item).order_by(Item.id.desc()).limit(limit)
-    if filters:
-        statement = statement.where(and_(*filters))
+    statement = statement.where(*filters)
     return db.execute(statement).scalars().all()
 
 
 def count_items(db: Session, search_params: ItemSearch | None = None) -> int:
     statement = select(func.count()).select_from(Item)
     filters = item_search_filters(search_params)
-    if filters:
-        statement = statement.where(and_(*filters))
+    statement = statement.where(*filters)
     return db.execute(statement).scalar_one()
 
 
@@ -345,7 +375,7 @@ def get_submission(
     db: Session,
     submission_id: int,
 ) -> Submission | None:
-    return db.query(Submission).filter(Submission.id == submission_id).first()
+    return db.get(Submission, submission_id)
 
 
 def get_newest_submissions(
@@ -353,15 +383,7 @@ def get_newest_submissions(
     skip: int = 0,
     limit: int = 100,
 ) -> list[Submission]:
-    return (
-        db.query(
-            Submission,
-        )
-        .order_by(Submission.submission_number.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return _get_page(db, Submission, skip, limit, desc(Submission.submission_number))
 
 
 def get_all_submissions(db: Session) -> list[Submission]:
@@ -369,7 +391,7 @@ def get_all_submissions(db: Session) -> list[Submission]:
 
 
 def get_total_number_of_submissions(db: Session) -> int:
-    return db.query(Submission).count()
+    return _count(db, Submission)
 
 
 class SubmissionNotFoundError(Exception):
@@ -403,7 +425,7 @@ def get_grading_record(
     db: Session,
     record_id: int,
 ) -> GradingRecord | None:
-    return db.query(GradingRecord).filter(GradingRecord.id == record_id).first()
+    return db.get(GradingRecord, record_id)
 
 
 def get_all_grading_records_for_item(
@@ -446,8 +468,7 @@ def search_for_grading_records(
         .order_by(desc(Submission.submission_number), desc(GradingRecord.id))
         .limit(limit)
     )
-    if filters:
-        statement = statement.where(and_(*filters))
+    statement = statement.where(*filters)
     return db.execute(statement).scalars().all()
 
 
@@ -459,8 +480,7 @@ def count_grading_records(db: Session, search_params: GradingRecordSearch | None
         .join(GradingRecord.original_item)
     )
     filters = grading_record_search_filters(search_params)
-    if filters:
-        statement = statement.where(and_(*filters))
+    statement = statement.where(*filters)
     return db.execute(statement).scalar_one()
 
 
@@ -484,16 +504,9 @@ def delete_grading_record_by_id(
     new_status = get_item_status_change_after_record_delete(linked_item)
     if new_status is not None:
         perform_update(linked_item, ItemUpdate(status=new_status))
-    perform_delete_grading_record(db, record)
+    db.delete(record)
     db.commit()
     return True
-
-
-def perform_delete_grading_record(
-    db: Session,
-    record: GradingRecord,
-) -> None:
-    db.delete(record)
 
 
 def edit_grading_record(
@@ -552,11 +565,7 @@ def create_refund(
     db: Session,
     refund: RefundCreate,
 ) -> Refund:
-    db_refund = Refund(**refund.to_model_kwargs())
-    db.add(db_refund)
-    db.commit()
-    db.refresh(db_refund)
-    return db_refund
+    return _create(db, Refund, refund)
 
 
 def get_newest_refunds(
@@ -564,39 +573,25 @@ def get_newest_refunds(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Refund]:
-    return (
-        db.query(Refund)
-        .order_by(
-            desc(Refund.refund_date),
-            desc(Refund.id),
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return _get_page(db, Refund, skip, limit, desc(Refund.refund_date), desc(Refund.id))
 
 
 def get_total_number_of_refunds(db: Session) -> int:
-    return db.query(Refund).count()
+    return _count(db, Refund)
 
 
 def get_refund(
     db: Session,
     refund_id: int,
 ) -> Refund | None:
-    return db.query(Refund).filter(Refund.id == refund_id).first()
+    return db.get(Refund, refund_id)
 
 
 def delete_refund_by_id(
     db: Session,
     refund_id: int,
 ) -> bool:
-    refund = get_refund(db, refund_id)
-    if refund is None:
-        return False
-    db.delete(refund)
-    db.commit()
-    return True
+    return _delete(db, get_refund(db, refund_id))
 
 
 def edit_refund(
@@ -604,25 +599,14 @@ def edit_refund(
     refund_id: int,
     refund_update: RefundUpdate,
 ) -> int:
-    refund = get_refund(db, refund_id)
-    if refund is None:
-        return 404
-    check_required_fields_not_removed(refund_update, RefundCreate)
-    perform_update(refund, refund_update)
-    db.commit()
-    db.refresh(refund)
-    return 303
+    return _edit(db, get_refund(db, refund_id), refund_update, RefundCreate)
 
 
 def create_remuneration(
     db: Session,
     remuneration: RemunerationCreate,
 ) -> Remuneration:
-    db_remuneration = Remuneration(**remuneration.to_model_kwargs())
-    db.add(db_remuneration)
-    db.commit()
-    db.refresh(db_remuneration)
-    return db_remuneration
+    return _create(db, Remuneration, remuneration)
 
 
 def get_newest_remunerations(
@@ -630,39 +614,27 @@ def get_newest_remunerations(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Remuneration]:
-    return (
-        db.query(Remuneration)
-        .order_by(
-            desc(Remuneration.remuneration_date),
-            desc(Remuneration.id),
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
+    return _get_page(
+        db, Remuneration, skip, limit, desc(Remuneration.remuneration_date), desc(Remuneration.id)
     )
 
 
 def get_total_number_of_remunerations(db: Session) -> int:
-    return db.query(Remuneration).count()
+    return _count(db, Remuneration)
 
 
 def get_remuneration(
     db: Session,
     remuneration_id: int,
 ) -> Remuneration | None:
-    return db.query(Remuneration).filter(Remuneration.id == remuneration_id).first()
+    return db.get(Remuneration, remuneration_id)
 
 
 def delete_remuneration_by_id(
     db: Session,
     remuneration_id: int,
 ) -> bool:
-    remuneration = get_remuneration(db, remuneration_id)
-    if remuneration is None:
-        return False
-    db.delete(remuneration)
-    db.commit()
-    return True
+    return _delete(db, get_remuneration(db, remuneration_id))
 
 
 def edit_remuneration(
@@ -670,25 +642,16 @@ def edit_remuneration(
     remuneration_id: int,
     remuneration_update: RemunerationUpdate,
 ) -> int:
-    remuneration = get_remuneration(db, remuneration_id)
-    if remuneration is None:
-        return 404
-    check_required_fields_not_removed(remuneration_update, RemunerationCreate)
-    perform_update(remuneration, remuneration_update)
-    db.commit()
-    db.refresh(remuneration)
-    return 303
+    return _edit(
+        db, get_remuneration(db, remuneration_id), remuneration_update, RemunerationCreate
+    )
 
 
 def create_expense(
     db: Session,
     expense: ExpenseCreate,
 ) -> Expense:
-    db_expense = Expense(**expense.to_model_kwargs())
-    db.add(db_expense)
-    db.commit()
-    db.refresh(db_expense)
-    return db_expense
+    return _create(db, Expense, expense)
 
 
 def get_newest_expenses(
@@ -696,39 +659,25 @@ def get_newest_expenses(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Expense]:
-    return (
-        db.query(Expense)
-        .order_by(
-            desc(Expense.expense_date),
-            desc(Expense.id),
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return _get_page(db, Expense, skip, limit, desc(Expense.expense_date), desc(Expense.id))
 
 
 def get_total_number_of_expenses(db: Session) -> int:
-    return db.query(Expense).count()
+    return _count(db, Expense)
 
 
 def get_expense(
     db: Session,
     expense_id: int,
 ) -> Expense | None:
-    return db.query(Expense).filter(Expense.id == expense_id).first()
+    return db.get(Expense, expense_id)
 
 
 def delete_expense_by_id(
     db: Session,
     expense_id: int,
 ) -> bool:
-    expense = get_expense(db, expense_id)
-    if expense is None:
-        return False
-    db.delete(expense)
-    db.commit()
-    return True
+    return _delete(db, get_expense(db, expense_id))
 
 
 def edit_expense(
@@ -736,11 +685,4 @@ def edit_expense(
     expense_id: int,
     expense_update: ExpenseUpdate,
 ) -> int:
-    expense = get_expense(db, expense_id)
-    if expense is None:
-        return 404
-    check_required_fields_not_removed(expense_update, ExpenseCreate)
-    perform_update(expense, expense_update)
-    db.commit()
-    db.refresh(expense)
-    return 303
+    return _edit(db, get_expense(db, expense_id), expense_update, ExpenseCreate)
