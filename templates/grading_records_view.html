@@ -5,8 +5,10 @@
 {% block theme %}gray{% endblock %}
 {% block main_class %}viewport-fit{% endblock %}
 
+{% block crumb %}<a class="crumb" href="/" tabindex="-1">← Home</a>{% endblock %}
+
 {% block page_actions %}
-  <a href="/add_submission" class="btn btn-primary">+ Add submission</a>
+  <a href="/add_submission" class="btn btn-primary" tabindex="-1">+ Add submission</a>
 {% endblock %}
 
 {% block content %}

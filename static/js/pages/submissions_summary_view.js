@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (type === 'date') {
         input = document.createElement('input');
         input.type = 'date';
+        input.max = '9999-12-31';
         input.value = oldValue || '';
 
       } else if (type === 'int') {

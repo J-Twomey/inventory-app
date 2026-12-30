@@ -1,6 +1,6 @@
 {% set ignored_params = ('show_limit', 'skip', 'selection_mode', 'submitted') %}
 {% set active_params = request.query_params.multi_items() | rejectattr('0', 'in', ignored_params) | selectattr('1') | list %}
-<summary>
+<summary{% if not lookup %} tabindex="-1"{% endif %}>
   <span class="panel-title">Search options</span>
   {% if active_params %}
     <span class="badge">{{ active_params | length }} active</span>

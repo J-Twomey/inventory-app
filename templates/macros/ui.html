@@ -134,6 +134,8 @@
 {%- endmacro %}
 
 
+{# Date inputs get a max with a four-digit year: without it Chrome accepts six-digit years, so
+   typing a year doesn't move on to the month #}
 {% macro text_field(label, name, value, type='text', placeholder='', step=none, required=false, id=none, min=none) %}
   {% set field_id = id or 'f-' ~ name %}
   <div class="field">
@@ -141,6 +143,7 @@
     <input class="in" id="{{ field_id }}" type="{{ type }}" name="{{ name }}"
       {%- if step %} step="{{ step }}"{% endif %}
       {%- if min is not none %} min="{{ min }}"{% endif %}
+      {%- if type == 'date' %} max="9999-12-31"{% endif %}
       {%- if required %} required{% endif %}
       {{- invalid_attr(name) }}
       placeholder="{{ placeholder }}" value="{{ input_value(value) }}">
@@ -174,10 +177,12 @@
     <div class="range">
       <input class="in" type="{{ type }}" name="{{ name }}_min" aria-label="{{ label }} minimum"
         {%- if step %} step="{{ step }}"{% endif %}
+        {%- if type == 'date' %} max="9999-12-31"{% endif %}
         placeholder="Min" value="{{ input_value(lo) }}">
       <span class="range-dash" aria-hidden="true">–</span>
       <input class="in" type="{{ type }}" name="{{ name }}_max" aria-label="{{ label }} maximum"
         {%- if step %} step="{{ step }}"{% endif %}
+        {%- if type == 'date' %} max="9999-12-31"{% endif %}
         placeholder="Max" value="{{ input_value(hi) }}">
     </div>
   </fieldset>
