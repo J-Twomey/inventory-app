@@ -5,3 +5,6 @@ __pycache__
 db
 env
 *.csv
+log.log
+log.txt
+todo.txt
