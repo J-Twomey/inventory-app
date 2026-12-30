@@ -2003,6 +2003,142 @@ def test_grading_records_rows_leaves_last_record_unmarked_as_submission_end(
     assert 'sub-end' not in response.text
 
 
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_shows_only_matching_records(client: TestClient) -> None:
+    response = client.get('/grading_records_view', params={'name': 'golem', 'grade': '9'})
+
+    assert '1 record<' in response.text
+    assert 'Golem' in response.text
+    assert 'Unown' not in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_multiple_qualifiers_all_applied(client: TestClient) -> None:
+    response = client.get(
+        '/grading_records_view',
+        params={'qualifiers': ['CRYSTAL', 'UNLIMITED']},
+    )
+
+    assert '0 records' in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_next_url_keeps_search(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routers, 'TABLE_CHUNK_SIZE', 1)
+
+    response = client.get('/grading_records_view', params={'name': 'Golem'})
+
+    assert (
+        'data-next-url="/grading_records_rows?name=Golem&amp;before_sub=20&amp;before_id=2"'
+    ) in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_grading_records_rows_applies_search(client: TestClient) -> None:
+    response = client.get(
+        '/grading_records_rows',
+        params={'name': 'Golem', 'before_sub': 31, 'before_id': 1},
+    )
+
+    assert 'Golem' in response.text
+    assert 'Unown' not in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_search_form_has_every_search_field(client: TestClient) -> None:
+    response = client.get('/grading_records_view')
+
+    field_names = set(re.findall(r'<(?:input|select)[^>]*name="(\w+)"', response.text))
+    assert field_names == set(schemas.GradingRecordSearch.model_fields)
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_shows_filter_chip(client: TestClient) -> None:
+    response = client.get('/grading_records_view', params={'submission_company': 'CGC'})
+
+    assert '<b>Company:</b> CGC' in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_view_grading_records_leaves_out_submitted_flag_from_links(client: TestClient) -> None:
+    response = client.get('/grading_records_view', params={'submitted': '1'})
+
+    assert 'class="filter-chip"' not in response.text
+    assert '1 active' not in response.text
+    assert 'href="/grading_record_edit/3"' in response.text
+
+
+@pytest.mark.parametrize(
+    'path',
+    [
+        pytest.param('/grading_records_view?name=Unown', id='view'),
+        pytest.param('/grading_records_rows?name=Unown&before_sub=31&before_id=1', id='rows'),
+    ],
+)
+@pytest.mark.usefixtures('records_for_search')
+def test_grading_records_edit_and_delete_links_carry_search_query(
+    client: TestClient,
+    path: str,
+) -> None:
+    response = client.get(path)
+
+    assert 'href="/grading_record_edit/3?return_query=name%3DUnown"' in response.text
+    assert 'href="/grading_record_delete/3?return_query=name%3DUnown"' in response.text
+
+
+def test_view_grading_records_resub_delete_link_carries_search_query(
+    client: TestClient,
+    item_with_submissions_factory: Callable[..., Item],
+) -> None:
+    item_with_submissions_factory(
+        name='Unown',
+        intent=item_enums.Intent.RESUB,
+        grading_fees=[1000],
+        grades=[8.0],
+        certs=[111],
+    )
+
+    response = client.get('/grading_records_view', params={'name': 'Unown'})
+
+    assert (
+        '/grading_record_delete/1?confirm_resub_removal=true&amp;return_query=name%3DUnown"'
+    ) in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_open_edit_grading_record_form_links_back_to_search(client: TestClient) -> None:
+    response = client.get('/grading_record_edit/3', params={'return_query': 'name=Unown'})
+
+    assert 'action="/grading_record_edit/3?return_query=name%3DUnown"' in response.text
+    assert 'href="/grading_records_view?name=Unown" class="btn btn-link">Cancel' in response.text
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_submit_edit_grading_record_redirects_to_search(client: TestClient) -> None:
+    response = client.post(
+        '/grading_record_edit/3',
+        params={'return_query': 'name=Unown'},
+        data={'grading_fee': '3000', 'grade': '9', 'cert': '333'},
+        follow_redirects=False,
+    )
+
+    assert response.headers['location'] == '/grading_records_view?name=Unown'
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_delete_grading_record_redirects_to_search(client: TestClient) -> None:
+    response = client.get(
+        '/grading_record_delete/3',
+        params={'return_query': 'name=Unown'},
+        follow_redirects=False,
+    )
+
+    assert response.headers['location'] == '/grading_records_view?name=Unown'
+
+
 def test_view_grading_records_shows_pokemon_sprite(
     client: TestClient,
     item_with_submissions_factory: Callable[..., Item],

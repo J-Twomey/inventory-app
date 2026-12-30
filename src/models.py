@@ -519,17 +519,56 @@ class GradingRecord(Base):
     submission: Mapped[Submission] = relationship(back_populates='submission_items')
     original_item: Mapped[Item] = relationship(back_populates='submissions')
 
-    @property
+    @hybrid_property
     def card_cost(self) -> int:
         if self.is_cracked:
             return 0
         return self.original_item.purchase_price + self.original_item.import_fee
 
-    @property
+    @card_cost.inplace.expression
+    @classmethod
+    def _card_cost_expression(cls) -> ColumnElement[int]:
+        item_cost = (
+            select(Item.purchase_price + Item.import_fee)
+            .where(Item.id == cls.item_id)
+            .correlate(cls)
+            .scalar_subquery()
+        )
+        return case((cls.is_cracked.is_(true()), 0), else_=item_cost)
+
+    @hybrid_property
+    def total_cost(self) -> int:
+        return self.card_cost + (self.grading_fee or 0)
+
+    @total_cost.inplace.expression
+    @classmethod
+    def _total_cost_expression(cls) -> ColumnElement[int]:
+        return cls.card_cost + func.coalesce(cls.grading_fee, 0)
+
+    @hybrid_property
     def return_jpy(self) -> int | None:
         if self.is_cracked:
             return None
         return self.original_item.return_jpy
+
+    @return_jpy.inplace.expression
+    @classmethod
+    def _return_jpy_expression(cls) -> ColumnElement[int | None]:
+        item_return = (
+            select(Item.return_jpy).where(Item.id == cls.item_id).correlate(cls).scalar_subquery()
+        )
+        return case((cls.is_cracked.is_(true()), null()), else_=item_return)
+
+    @hybrid_property
+    def net_jpy(self) -> int | None:
+        if self.return_jpy is None:
+            return None
+        return self.return_jpy - self.total_cost
+
+    @net_jpy.inplace.expression
+    @classmethod
+    def _net_jpy_expression(cls) -> ColumnElement[int | None]:
+        return cls.return_jpy - cls.total_cost
 
     @property
     def is_newest_for_item(self) -> bool:
@@ -547,6 +586,7 @@ class GradingRecord(Base):
         return (
             select(Submission.submission_company)
             .where(Submission.id == cls.submission_id)
+            .correlate(cls)
             .scalar_subquery()
         )
 
@@ -560,6 +600,7 @@ class GradingRecord(Base):
         return (
             select(Submission.submission_number)
             .where(Submission.id == cls.submission_id)
+            .correlate(cls)
             .scalar_subquery()
         )
 

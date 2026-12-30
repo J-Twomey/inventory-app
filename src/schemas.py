@@ -252,7 +252,7 @@ class ItemUpdate(ItemBase):
         return self.model_dump(exclude_unset=True)
 
 
-class ItemSearch(BaseModel):
+class SearchBase(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     name: str | None = None
@@ -262,6 +262,22 @@ class ItemSearch(BaseModel):
     qualifiers: list[Annotated[Qualifier, enum_by_name(Qualifier)]] = []
     no_qualifiers: bool | None = None
     details: str | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def treat_empty_fields_as_unset(cls, data: object) -> object:
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if v is not None and v != ''}
+        return data
+
+    @model_validator(mode='after')
+    def check_no_qualifiers_not_combined_with_qualifiers(self) -> Self:
+        if self.no_qualifiers and self.qualifiers:
+            raise ValueError('Cannot search for items with no qualifiers and specific qualifiers')
+        return self
+
+
+class ItemSearch(SearchBase):
     purchase_date_min: date | None = None
     purchase_date_max: date | None = None
     purchase_price_min: int | None = None
@@ -294,18 +310,28 @@ class ItemSearch(BaseModel):
     net_percent_min: float | None = None
     net_percent_max: float | None = None
 
-    @model_validator(mode='before')
-    @classmethod
-    def treat_empty_fields_as_unset(cls, data: object) -> object:
-        if isinstance(data, dict):
-            return {k: v for k, v in data.items() if v is not None and v != ''}
-        return data
 
-    @model_validator(mode='after')
-    def check_no_qualifiers_not_combined_with_qualifiers(self) -> Self:
-        if self.no_qualifiers and self.qualifiers:
-            raise ValueError('Cannot search for items with no qualifiers and specific qualifiers')
-        return self
+class GradingRecordSearch(SearchBase):
+    item_id: int | None = None
+    submission_number: int | None = None
+    submission_company: Annotated[GradingCompany | None, enum_by_name(GradingCompany)] = None
+    submission_date_min: date | None = None
+    submission_date_max: date | None = None
+    return_date_min: date | None = None
+    return_date_max: date | None = None
+    grade: float | None = None
+    cert: int | None = None
+    is_cracked: bool | None = None
+    card_cost_min: int | None = None
+    card_cost_max: int | None = None
+    grading_fee_min: int | None = None
+    grading_fee_max: int | None = None
+    total_cost_min: int | None = None
+    total_cost_max: int | None = None
+    return_jpy_min: int | None = None
+    return_jpy_max: int | None = None
+    net_jpy_min: int | None = None
+    net_jpy_max: int | None = None
 
 
 class ItemForSubmissionForm(BaseModel):

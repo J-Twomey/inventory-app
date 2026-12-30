@@ -26,6 +26,7 @@ from starlette.responses import Response
 from .crud import (
     SubmissionNotFoundError,
     SubmissionNumberConflictError,
+    count_grading_records,
     count_items,
     create_expense,
     create_item,
@@ -50,17 +51,16 @@ from .crud import (
     get_item_totals,
     get_max_sub_number,
     get_newest_expenses,
-    get_newest_grading_records,
     get_newest_refunds,
     get_newest_remunerations,
     get_newest_submissions,
     get_refund,
     get_remuneration,
     get_total_number_of_expenses,
-    get_total_number_of_grading_records,
     get_total_number_of_refunds,
     get_total_number_of_remunerations,
     get_total_number_of_submissions,
+    search_for_grading_records,
     search_for_items,
 )
 from .database import get_db
@@ -90,6 +90,7 @@ from .parsers import parse_submission_update_field
 from .schemas import (
     ExpenseCreate,
     ExpenseUpdate,
+    GradingRecordSearch,
     GradingRecordUpdate,
     ItemCreate,
     ItemForSubmissionForm,
@@ -99,6 +100,7 @@ from .schemas import (
     RefundUpdate,
     RemunerationCreate,
     RemunerationUpdate,
+    SearchBase,
     SubmissionCreate,
 )
 from .sprites import find_pokemon
@@ -110,25 +112,45 @@ router = APIRouter()
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def item_search_from_query(request: Request) -> ItemSearch:
+def search_params_from_query(
+    request: Request,
+    search_model: type[SearchBase],
+) -> dict[str, object]:
     params: dict[str, object] = {
-        key: value for key, value in request.query_params.items() if key in ItemSearch.model_fields
+        key: value
+        for key, value in request.query_params.items()
+        if key in search_model.model_fields
     }
     if 'qualifiers' in params:
         params['qualifiers'] = request.query_params.getlist('qualifiers')
-    return ItemSearch.model_validate(params)
+    return params
+
+
+def item_search_from_query(request: Request) -> ItemSearch:
+    return ItemSearch.model_validate(search_params_from_query(request, ItemSearch))
+
+
+def grading_record_search_from_query(request: Request) -> GradingRecordSearch:
+    return GradingRecordSearch.model_validate(
+        search_params_from_query(request, GradingRecordSearch),
+    )
 
 
 SearchQuery = Annotated[ItemSearch, Depends(item_search_from_query)]
+GradingRecordSearchQuery = Annotated[
+    GradingRecordSearch,
+    Depends(grading_record_search_from_query),
+]
 
 
 TABLE_CHUNK_SIZE = 200
-CURSOR_PARAMS = ('before_id', 'before_sub')
+# submitted tells the page to discard the add submission draft, so links must not repeat it
+NON_SEARCH_PARAMS = ('before_id', 'before_sub', 'submitted')
 
 
 def page_query_params(request: Request) -> list[tuple[str, str]]:
-    """The request's query without its keyset cursor, i.e. the page's own search"""
-    return [(k, v) for k, v in request.query_params.multi_items() if k not in CURSOR_PARAMS]
+    """The request's query without its cursor or one-off flags, i.e. the page's own search"""
+    return [(k, v) for k, v in request.query_params.multi_items() if k not in NON_SEARCH_PARAMS]
 
 
 def next_rows_url(path: str, request: Request, cursor: dict[str, int] | None) -> str | None:
@@ -156,12 +178,18 @@ def load_items_chunk(
 
 def load_grading_records_chunk(
     db: Session,
+    search_data: GradingRecordSearch,
     before: tuple[int, int] | None = None,
 ) -> tuple[Sequence[GradingRecord], GradingRecord | None]:
     """Returns one chunk of records and the first record of the next chunk (None if this is the
     last), which the chunk's last row needs to tell whether it ends its submission
     """
-    records = get_newest_grading_records(db, before=before, limit=TABLE_CHUNK_SIZE + 1)
+    records = search_for_grading_records(
+        db,
+        search_data,
+        before=before,
+        limit=TABLE_CHUNK_SIZE + 1,
+    )
     if len(records) <= TABLE_CHUNK_SIZE:
         return records, None
     return records[:TABLE_CHUNK_SIZE], records[TABLE_CHUNK_SIZE]
@@ -178,6 +206,10 @@ def grading_records_cursor(
 
 def items_view_url(return_query: str) -> str:
     return f'/items_view?{return_query}' if return_query else '/items_view'
+
+
+def grading_records_view_url(return_query: str) -> str:
+    return f'/grading_records_view?{return_query}' if return_query else '/grading_records_view'
 
 
 @router.get('/', response_class=HTMLResponse)
@@ -441,8 +473,12 @@ def update_submission_summary_field(
 
 
 @router.get('/grading_records_view', response_class=HTMLResponse)
-def view_grading_records(request: Request, db: DbSession) -> Response:
-    records, following_record = load_grading_records_chunk(db)
+def view_grading_records(
+    request: Request,
+    db: DbSession,
+    search_data: GradingRecordSearchQuery,
+) -> Response:
+    records, following_record = load_grading_records_chunk(db, search_data)
     cursor = grading_records_cursor(records, following_record)
     return templates.TemplateResponse(
         request,
@@ -451,7 +487,13 @@ def view_grading_records(request: Request, db: DbSession) -> Response:
             'records': records,
             'following_record': following_record,
             'next_url': next_rows_url('/grading_records_rows', request, cursor),
-            'num_results': get_total_number_of_grading_records(db),
+            'return_query': urlencode(page_query_params(request)),
+            'form_data': search_data,
+            'qualifier_enum': Qualifier,
+            'category_enum': Category,
+            'language_enum': Language,
+            'grading_company_enum': GradingCompany,
+            'num_results': count_grading_records(db, search_data),
         },
     )
 
@@ -460,15 +502,24 @@ def view_grading_records(request: Request, db: DbSession) -> Response:
 def grading_records_rows(
     request: Request,
     db: DbSession,
+    search_data: GradingRecordSearchQuery,
     before_sub: int,
     before_id: int,
 ) -> Response:
-    records, following_record = load_grading_records_chunk(db, (before_sub, before_id))
+    records, following_record = load_grading_records_chunk(
+        db,
+        search_data,
+        (before_sub, before_id),
+    )
     cursor = grading_records_cursor(records, following_record)
     return templates.TemplateResponse(
         request,
         'grading_records/_record_rows.html',
-        {'records': records, 'following_record': following_record},
+        {
+            'records': records,
+            'following_record': following_record,
+            'return_query': urlencode(page_query_params(request)),
+        },
         headers=next_rows_headers(next_rows_url('/grading_records_rows', request, cursor)),
     )
 
@@ -599,6 +650,7 @@ def delete_submission_item(
     grading_record_id: int,
     db: DbSession,
     confirm_resub_removal: bool = False,
+    return_query: str = '',
 ) -> RedirectResponse:
     try:
         success = delete_grading_record_by_id(
@@ -610,7 +662,7 @@ def delete_submission_item(
         raise HTTPException(status_code=409, detail=str(e)) from None
     if not success:
         raise HTTPException(status_code=404, detail='Grading record not found')
-    return RedirectResponse(url='/grading_records_view', status_code=303)
+    return RedirectResponse(url=grading_records_view_url(return_query), status_code=303)
 
 
 @router.get('/grading_record_edit/{grading_record_id}', response_class=HTMLResponse)
@@ -618,6 +670,7 @@ def open_edit_grading_record_form(
     grading_record_id: int,
     request: Request,
     db: DbSession,
+    return_query: str = '',
 ) -> Response:
     record = get_grading_record(db, grading_record_id)
     if record is None:
@@ -627,6 +680,8 @@ def open_edit_grading_record_form(
         'edit_grading_record.html',
         {
             'record': record,
+            'return_query': return_query,
+            'grading_records_view_url': grading_records_view_url(return_query),
             'grading_company_enum': GradingCompany,
         },
     )
@@ -639,6 +694,7 @@ def submit_edit_grading_record(
     edit_params: Annotated[GradingRecordUpdate, Form()],
     db: DbSession,
     confirm_resub_removal: bool = False,
+    return_query: str = '',
 ) -> Response:
     try:
         edit_result = edit_grading_record(
@@ -656,11 +712,13 @@ def submit_edit_grading_record(
             'edit_grading_record.html',
             {
                 'record': record,
+                'return_query': return_query,
+                'grading_records_view_url': grading_records_view_url(return_query),
                 'grading_company_enum': GradingCompany,
                 'error_message': str(e),
             },
         )
-    return RedirectResponse('/grading_records_view', status_code=edit_result)
+    return RedirectResponse(grading_records_view_url(return_query), status_code=edit_result)
 
 
 @router.get('/refunds_view', response_class=HTMLResponse)

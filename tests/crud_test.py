@@ -1193,12 +1193,12 @@ def test_get_total_number_of_submissions(
     assert result == 1
 
 
-def get_total_number_of_grading_records_no_records(db_session: Session) -> None:
-    result = crud.get_total_number_of_grading_records(db_session)
+def test_count_grading_records_no_records(db_session: Session) -> None:
+    result = crud.count_grading_records(db_session)
     assert result == 0
 
 
-def test_get_total_number_of_grading_records(
+def test_count_grading_records_no_search_counts_all_records(
     db_session: Session,
     item_factory: ItemFactory,
     submission_factory: SubmissionFactory,
@@ -1217,37 +1217,96 @@ def test_get_total_number_of_grading_records(
     db_session.add(grading_record)
     db_session.flush()
 
-    result = crud.get_total_number_of_grading_records(db_session)
+    result = crud.count_grading_records(db_session)
     assert result == 1
 
 
 @pytest.mark.usefixtures('records_across_submissions')
-def test_get_newest_grading_records_orders_by_submission_then_record(
+def test_search_for_grading_records_orders_by_submission_then_record(
     db_session: Session,
 ) -> None:
-    result = crud.get_newest_grading_records(db_session)
+    result = crud.search_for_grading_records(db_session, schemas.GradingRecordSearch())
 
     assert [r.id for r in result] == [4, 3, 1, 5, 2]
 
 
 @pytest.mark.usefixtures('records_across_submissions')
-def test_get_newest_grading_records_before_returns_only_later_records(
+def test_search_for_grading_records_before_returns_only_later_records(
     db_session: Session,
 ) -> None:
-    result = crud.get_newest_grading_records(db_session, before=(2, 3))
+    result = crud.search_for_grading_records(
+        db_session, schemas.GradingRecordSearch(), before=(2, 3)
+    )
 
     assert [r.id for r in result] == [1, 5, 2]
 
 
 @pytest.mark.usefixtures('records_across_submissions')
-def test_get_newest_grading_records_limit(db_session: Session) -> None:
-    result = crud.get_newest_grading_records(db_session, limit=2)
+def test_search_for_grading_records_limit(db_session: Session) -> None:
+    result = crud.search_for_grading_records(db_session, schemas.GradingRecordSearch(), limit=2)
 
     assert [r.id for r in result] == [4, 3]
 
 
-def test_get_newest_grading_records_no_records(db_session: Session) -> None:
-    assert crud.get_newest_grading_records(db_session) == []
+def test_search_for_grading_records_no_records(db_session: Session) -> None:
+    assert crud.search_for_grading_records(db_session, schemas.GradingRecordSearch()) == []
+
+
+@pytest.mark.parametrize(
+    ('search', 'expected_ids'),
+    [
+        pytest.param({}, [3, 2, 1], id='no_filters'),
+        pytest.param({'name': 'golem'}, [2, 1], id='name_ignores_case'),
+        pytest.param({'language': 'ENGLISH'}, [3], id='language'),
+        pytest.param({'qualifiers': ['CRYSTAL']}, [3], id='qualifiers'),
+        pytest.param({'no_qualifiers': 'true'}, [2, 1], id='no_qualifiers'),
+        pytest.param({'item_id': '2'}, [3], id='item_id'),
+        pytest.param({'submission_number': '20'}, [2], id='submission_number'),
+        pytest.param({'submission_company': 'CGC'}, [3], id='submission_company'),
+        pytest.param({'submission_date_min': '2025-02-01'}, [3, 2], id='submission_date_min'),
+        pytest.param({'submission_date_max': '2025-02-01'}, [2, 1], id='submission_date_max'),
+        pytest.param({'grade': '8'}, [1], id='grade_of_cracked_record'),
+        pytest.param({'cert': '222'}, [2], id='cert'),
+        pytest.param({'is_cracked': 'true'}, [1], id='cracked'),
+        pytest.param({'is_cracked': 'false'}, [3, 2], id='not_cracked'),
+        pytest.param({'card_cost_max': '0'}, [1], id='cracked_record_has_no_card_cost'),
+        pytest.param({'grading_fee_min': '2000'}, [2], id='grading_fee'),
+        pytest.param({'total_cost_max': '1000'}, [1], id='total_cost_max'),
+        pytest.param({'total_cost_min': '5000'}, [3], id='total_cost_without_fee'),
+        pytest.param({'return_jpy_min': '0'}, [2], id='return_jpy_leaves_out_cracked_record'),
+        pytest.param({'net_jpy_min': '1700', 'net_jpy_max': '1700'}, [2], id='net_jpy'),
+        pytest.param({'name': 'Unown', 'cert': '222'}, [], id='all_criteria_must_match'),
+    ],
+)
+@pytest.mark.usefixtures('records_for_search')
+def test_search_for_grading_records_filters(
+    db_session: Session,
+    search: dict[str, object],
+    expected_ids: list[int],
+) -> None:
+    search_params = schemas.GradingRecordSearch.model_validate(search)
+
+    result = crud.search_for_grading_records(db_session, search_params)
+
+    assert [r.id for r in result] == expected_ids
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_search_for_grading_records_before_applies_search(db_session: Session) -> None:
+    result = crud.search_for_grading_records(
+        db_session,
+        schemas.GradingRecordSearch(name='Golem'),
+        before=(20, 2),
+    )
+
+    assert [r.id for r in result] == [1]
+
+
+@pytest.mark.usefixtures('records_for_search')
+def test_count_grading_records_counts_only_matching_records(db_session: Session) -> None:
+    search_params = schemas.GradingRecordSearch(name='Golem')
+
+    assert crud.count_grading_records(db_session, search_params) == 2
 
 
 def test_get_max_sub_number_no_subs(db_session: Session) -> None:

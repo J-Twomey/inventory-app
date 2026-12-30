@@ -10,9 +10,12 @@
 {% endblock %}
 
 {% block content %}
+  {% include 'grading_records/_search_panel.html' %}
+
   <div class="fit-column">
     <div class="filter-bar">
       <span class="result-count">{{ num_results }} record{{ '' if num_results == 1 else 's' }}</span>
+      {% include 'search/_filter_chips.html' %}
     </div>
 
     {% set columns = [

@@ -8,7 +8,10 @@ from src import (
     crud,
     item_enums,
 )
-from src.models import Item
+from src.models import (
+    GradingRecord,
+    Item,
+)
 
 from .conftest import ItemFactory
 
@@ -751,6 +754,52 @@ def test_grading_record_card_cost_and_return_jpy(
     record = item.submissions[0]
     assert record.card_cost == expected_card_cost
     assert record.return_jpy == expected_return_jpy
+
+
+@pytest.mark.parametrize(
+    'field',
+    [
+        pytest.param('card_cost', id='card_cost'),
+        pytest.param('total_cost', id='total_cost'),
+        pytest.param('return_jpy', id='return_jpy'),
+        pytest.param('net_jpy', id='net_jpy'),
+    ],
+)
+@pytest.mark.usefixtures('records_for_search')
+def test_grading_record_sql_expression_matches_python(db_session: Session, field: str) -> None:
+    records = db_session.execute(select(GradingRecord)).scalars().all()
+    sql_values = db_session.execute(select(GradingRecord.id, getattr(GradingRecord, field))).all()
+
+    assert len(records) == 3
+    assert {r.id: getattr(r, field) for r in records} == {row[0]: row[1] for row in sql_values}
+
+
+@pytest.mark.parametrize(
+    ('is_cracked', 'expected_total_cost', 'expected_net_jpy'),
+    [
+        pytest.param(False, 3100, 1700, id='not_cracked'),
+        pytest.param(True, 2000, None, id='cracked'),
+    ],
+)
+def test_grading_record_total_cost_and_net_jpy(
+    item_with_submissions_factory: Callable[..., Item],
+    is_cracked: bool,
+    expected_total_cost: int,
+    expected_net_jpy: int | None,
+) -> None:
+    item = item_with_submissions_factory(
+        is_cracked_flags=[is_cracked],
+        grading_fees=[2000],
+        purchase_price=1000,
+        import_fee=100,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+    record = item.submissions[0]
+    assert record.total_cost == expected_total_cost
+    assert record.net_jpy == expected_net_jpy
 
 
 def test_submission_totals_cracked_then_resubmitted_and_sold(

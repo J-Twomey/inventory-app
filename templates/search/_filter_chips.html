@@ -9,8 +9,11 @@
   'list_type': 'List type', 'selling_platform': 'Platform', 'sale_date': 'Sold',
   'sale_total': 'Sale total', 'return_jpy': 'Return ¥', 'net_jpy': 'Net ¥',
   'net_percent': 'Net %', 'cracked_from_purchase': 'Cracked from purchase',
+  'item_id': 'Item ID', 'submission_number': 'Sub #', 'submission_company': 'Company',
+  'submission_date': 'Submitted', 'return_date': 'Returned', 'is_cracked': 'Cracked',
+  'card_cost': 'Item cost', 'grading_fee': 'Grading fee',
 } %}
-{% set ignored_params = ('show_limit', 'skip', 'selection_mode') %}
+{% set ignored_params = ('show_limit', 'skip', 'selection_mode', 'submitted') %}
 {% set params = request.query_params.multi_items() %}
 {% for key, value in params if key not in ignored_params and value %}
   {% set base_key = key[:-4] if key[-4:] in ('_min', '_max') else key %}
@@ -20,13 +23,15 @@
     {% set shown = '≤ ' ~ value %}
   {% elif value in ('true', 'false') %}
     {% set shown = 'Yes' if value == 'true' else 'No' %}
+  {% elif base_key in ('grading_company', 'submission_company') and value != 'RAW' %}
+    {% set shown = value %}
   {% elif value.isupper() %}
     {% set shown = value.replace('_', ' ').title() %}
   {% else %}
     {% set shown = value %}
   {% endif %}
   {% set remaining = [] %}
-  {% for pair in params if pair[0] != 'skip' and pair != (key, value) %}
+  {% for pair in params if pair[0] not in ('skip', 'submitted') and pair != (key, value) %}
     {% set _ = remaining.append(pair) %}
   {% endfor %}
   <span class="filter-chip">

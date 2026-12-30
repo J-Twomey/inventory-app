@@ -5,7 +5,7 @@
 {% block heading %}{{ record.original_item.name }} <span class="heading-id">sub #{{ record.submission_number }}</span>{% endblock %}
 {% block theme %}gray{% endblock %}
 
-{% block crumb %}<a class="crumb" href="/grading_records_view">← Grading Records</a>{% endblock %}
+{% block crumb %}<a class="crumb" href="{{ grading_records_view_url }}">← Grading Records</a>{% endblock %}
 
 {% block content %}
   {% if error_message %}
@@ -14,7 +14,7 @@
 
   <form method="post"
     id="edit-grading-record-form"
-    action="/grading_record_edit/{{ record.id }}"
+    action="/grading_record_edit/{{ record.id }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}"
     class="form-stack form-narrow"
     data-protects-resub-grade="{{ 'true' if record.original_item.intent.name == 'RESUB' and record.is_newest_for_item else 'false' }}"
   >
@@ -36,7 +36,7 @@
       </div>
     </section>
     <div class="form-actions">
-      <a href="/grading_records_view" class="btn btn-link">Cancel</a>
+      <a href="{{ grading_records_view_url }}" class="btn btn-link">Cancel</a>
       <button type="submit" class="btn btn-primary">Save changes</button>
     </div>
   </form>

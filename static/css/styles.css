@@ -777,6 +777,12 @@ main.viewport-fit {
   border-bottom: 0;
 }
 
+/* This box can be taller than its rows, so the last row needs its own line. A shadow, unlike a
+   border, is clipped when the rows fill the box, so it doesn't thicken the box's bottom edge. */
+.viewport-fit .data-table tbody tr:last-child > * {
+  box-shadow: 0 2px 0 var(--ink);
+}
+
 .data-table thead th {
   position: sticky;
   top: 0;

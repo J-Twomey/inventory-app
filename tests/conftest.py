@@ -692,6 +692,45 @@ def records_across_submissions(
 
 
 @pytest.fixture
+def records_for_search(item_with_submissions_factory: Callable[..., Item]) -> None:
+    """Records 1 (cracked) and 2 belong to a sold item, record 3 (pending) to an unsold item"""
+    item_with_submissions_factory(
+        idx=1,
+        name='Golem',
+        language=item_enums.Language.JAPANESE,
+        qualifiers=[],
+        grading_record_ids=[1, 2],
+        submission_ids=[1, 2],
+        submission_numbers=[10, 20],
+        submission_dates=[date(2025, 1, 1), date(2025, 2, 1)],
+        grading_fees=[1000, 2000],
+        grades=[8.0, 9.0],
+        certs=[111, 222],
+        is_cracked_flags=[True, False],
+        purchase_price=1000,
+        import_fee=100,
+        sale_total=50.0,
+        shipping=1.0,
+        sale_fee=1.0,
+        jpy_exchange_rate=100.0,
+    )
+    item_with_submissions_factory(
+        idx=2,
+        name='Unown',
+        language=item_enums.Language.ENGLISH,
+        qualifiers=[item_enums.Qualifier.CRYSTAL],
+        grading_record_ids=[3],
+        submission_ids=[3],
+        submission_numbers=[30],
+        submission_companies=[item_enums.GradingCompany.CGC],
+        submission_dates=[date(2025, 3, 1)],
+        status=item_enums.Status.SUBMITTED,
+        purchase_price=5000,
+        import_fee=0,
+    )
+
+
+@pytest.fixture
 def items_for_totals(
     db_session: Session,
     item_factory: ItemFactory,

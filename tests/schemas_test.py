@@ -578,6 +578,36 @@ def test_item_search_parses_no_qualifiers_checkbox() -> None:
     assert search.no_qualifiers is True
 
 
+def test_grading_record_search_parses_query_string_values() -> None:
+    search = schemas.GradingRecordSearch.model_validate(
+        {
+            'name': 'Golem',
+            'qualifiers': ['CRYSTAL'],
+            'submission_number': '12',
+            'submission_company': 'PSA',
+            'submission_date_min': '2025-05-05',
+            'is_cracked': 'false',
+            'grade': '9.5',
+            'net_jpy_min': '-500',
+        },
+    )
+    assert search.name == 'Golem'
+    assert search.qualifiers == [item_enums.Qualifier.CRYSTAL]
+    assert search.submission_number == 12
+    assert search.submission_company == item_enums.GradingCompany.PSA
+    assert search.submission_date_min == date(2025, 5, 5)
+    assert search.is_cracked is False
+    assert search.grade == 9.5
+    assert search.net_jpy_min == -500
+
+
+def test_grading_record_search_treats_empty_values_as_unset() -> None:
+    search = schemas.GradingRecordSearch.model_validate(
+        {'name': '', 'submission_number': '3', 'submission_company': ''},
+    )
+    assert search.model_dump(exclude_unset=True) == {'submission_number': 3}
+
+
 def test_item_search_no_qualifiers_with_qualifiers_rejected() -> None:
     with pytest.raises(ValidationError, match='no qualifiers and specific qualifiers'):
         schemas.ItemSearch.model_validate(

@@ -81,15 +81,18 @@ Layered, roughly in dependency order:
   (current `Item`/`GradingRecord`) rather than just the incoming payload, e.g. verifying an
   item's current `intent`/`status` before allowing a submission, or blocking status edits while
   `SUBMITTED`.
-- **`search_filters.py`** — turns `ItemSearch` values into SQL filters by field-name
-  convention: `_min`/`_max` suffixes become range filters on the matching column, strings are
-  case-insensitive exact matches, everything else is exact-match. `qualifiers`/`no_qualifiers`
-  are the exceptions: `qualifiers` is a JSON-array text column, so they're matched with SQLite's
+- **`search_filters.py`** — turns `ItemSearch`/`GradingRecordSearch` values into SQL filters by
+  field-name convention (a grading record search looks each field up on `GradingRecord`, then
+  `Submission`, then `Item`): `_min`/`_max` suffixes become range filters on the matching
+  column, strings are case-insensitive exact matches, everything else is exact-match.
+  `qualifiers`/`no_qualifiers` are the exceptions: `qualifiers` is a JSON-array text column, so they're matched with SQLite's
   `json_each`/`json_array_length`. Every filter is SQL, so search, counts and totals all run in
   the database.
 - **`crud.py`** — all DB access. `search_for_items`, `count_items` and `get_item_totals` all
-  take an `ItemSearch` and apply the same `search_filters.py` filters. `search_for_items` pages
-  by keyset (`before_id`: items with a lower id, newest first) rather than offset.
+  take an `ItemSearch` and apply the same `search_filters.py` filters;
+  `search_for_grading_records` and `count_grading_records` do the same with a
+  `GradingRecordSearch`. `search_for_items` pages by keyset (`before_id`: items with a lower id,
+  newest first) rather than offset.
   `SubmissionNotFoundError`/`SubmissionNumberConflictError` are raised here and translated to
   HTTP responses in `routers.py`.
 - **`routers.py`** — all HTTP endpoints (FastAPI `APIRouter`) and Jinja2 template rendering.

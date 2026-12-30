@@ -5,9 +5,14 @@ from sqlalchemy.sql.operators import eq
 
 from src import (
     item_enums,
+    schemas,
     search_filters,
 )
-from src.models import Item
+from src.models import (
+    GradingRecord,
+    Item,
+    Submission,
+)
 
 from .conftest import ItemFactory
 
@@ -124,3 +129,43 @@ def test_no_qualifiers_filter(
     result = db_session.execute(select(Item).where(keep)).scalars().all()
 
     assert (item in result) is expected
+
+
+@pytest.mark.parametrize(
+    'search_model',
+    [
+        pytest.param(schemas.ItemSearch, id='item'),
+        pytest.param(schemas.GradingRecordSearch, id='grading_record'),
+    ],
+)
+def test_every_search_field_has_a_column(search_model: type[schemas.SearchBase]) -> None:
+    models = (
+        search_filters.ITEM_SEARCH_MODELS
+        if search_model is schemas.ItemSearch
+        else search_filters.GRADING_RECORD_SEARCH_MODELS
+    )
+    for field in set(search_model.model_fields) - {'qualifiers', 'no_qualifiers'}:
+        base_field = field.removesuffix('_min').removesuffix('_max')
+        assert search_filters.search_column(models, base_field) is not None
+
+
+@pytest.mark.parametrize(
+    ('field', 'model'),
+    [
+        pytest.param('grade', GradingRecord, id='record_field_shared_with_item'),
+        pytest.param('submission_date', Submission, id='submission_field'),
+        pytest.param('name', Item, id='item_field'),
+    ],
+)
+def test_search_column_grading_record_search(
+    field: str,
+    model: type[GradingRecord | Submission | Item],
+) -> None:
+    column = search_filters.search_column(search_filters.GRADING_RECORD_SEARCH_MODELS, field)
+
+    assert column is getattr(model, field)
+
+
+def test_search_column_unknown_field() -> None:
+    with pytest.raises(AttributeError, match='No searchable column named bulbasaur'):
+        search_filters.search_column(search_filters.ITEM_SEARCH_MODELS, 'bulbasaur')

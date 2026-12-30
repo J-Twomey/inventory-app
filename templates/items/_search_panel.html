@@ -1,19 +1,8 @@
 {# Shared by items_view.html and items_lookup.html; `lookup` limits the fields to the lookup dialog's set #}
 {% import 'macros/ui.html' as ui %}
-{% set ignored_params = ('show_limit', 'skip', 'selection_mode') %}
-{% set active_params = request.query_params.multi_items() | rejectattr('0', 'in', ignored_params) | selectattr('1') | list %}
-
 {% set panel_open = lookup %}
 <details class="panel" id="search-panel" data-default-open="{{ 'true' if panel_open else 'false' }}" {% if panel_open %}open{% endif %}>
-  <summary>
-    <span class="panel-title">Search options</span>
-    {% if active_params %}
-      <span class="badge">{{ active_params | length }} active</span>
-    {% endif %}
-    {% set hotkey_hint = '' if lookup else ' (S)' %}
-    <span class="panel-hint panel-hint-open">Click to collapse{{ hotkey_hint }}</span>
-    <span class="panel-hint panel-hint-closed">Click to expand{{ hotkey_hint }}</span>
-  </summary>
+  {% include 'search/_panel_summary.html' %}
 
   <form method="get" class="panel-body"
     {% if lookup %}id="items-lookup-form" action="/items_lookup"{% else %}action="/items_view"{% endif %}>
@@ -61,31 +50,7 @@
         </section>
       {% endif %}
 
-      <section class="card">
-        <h3 class="card-title">Qualifiers</h3>
-        <div class="card-fields">
-          <label class="check">
-            <input
-              type="checkbox"
-              name="no_qualifiers"
-              value="true" {% if form_data and form_data.no_qualifiers %}checked{% endif %}
-            >
-            No qualifiers only
-          </label>
-          <div class="chip-row">
-            {% for qualifier in qualifier_enum %}
-              <label class="toggle-chip">
-                <input
-                  type="checkbox"
-                  name="qualifiers"
-                  value="{{ qualifier.name }}" {% if form_data and qualifier in form_data.qualifiers %}checked{% endif %}
-                >
-                {{ qualifier | enum }}
-              </label>
-            {% endfor %}
-          </div>
-        </div>
-      </section>
+      {% include 'search/_qualifiers_card.html' %}
 
       <section class="card">
         <h3 class="card-title">Purchase</h3>

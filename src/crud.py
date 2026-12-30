@@ -34,6 +34,7 @@ from .schemas import (
     ExpenseCreate,
     ExpenseUpdate,
     GradingRecordCreate,
+    GradingRecordSearch,
     GradingRecordUpdate,
     ItemCreate,
     ItemSearch,
@@ -44,7 +45,10 @@ from .schemas import (
     RemunerationUpdate,
     SubmissionCreate,
 )
-from .search_filters import build_search_filters
+from .search_filters import (
+    GRADING_RECORD_SEARCH_MODELS,
+    build_search_filters,
+)
 from .state_rules import (
     get_item_intent_change_after_record_edit,
     get_item_status_change_after_record_delete,
@@ -364,8 +368,20 @@ def get_all_grading_records_for_item(
     return db.query(GradingRecord).filter(GradingRecord.item_id == item_id).all()
 
 
-def get_newest_grading_records(
+def grading_record_search_filters(
+    search_params: GradingRecordSearch | None,
+) -> list[ColumnElement[bool]]:
+    if search_params is None:
+        return []
+    return build_search_filters(
+        search_params.model_dump(exclude_unset=True),
+        GRADING_RECORD_SEARCH_MODELS,
+    )
+
+
+def search_for_grading_records(
     db: Session,
+    search_params: GradingRecordSearch,
     *,
     before: tuple[int, int] | None = None,
     limit: int | None = None,
@@ -373,21 +389,34 @@ def get_newest_grading_records(
     """Newest submission first, then newest record within it. before is a (submission_number,
     record id) keyset cursor: only records that sort after it are returned.
     """
+    filters = grading_record_search_filters(search_params)
+    if before is not None:
+        filters.append(
+            tuple_(Submission.submission_number, GradingRecord.id) < tuple_(*map(literal, before)),
+        )
     statement = (
         select(GradingRecord)
-        .join(Submission, Submission.id == GradingRecord.submission_id)
+        .join(GradingRecord.submission)
+        .join(GradingRecord.original_item)
         .order_by(desc(Submission.submission_number), desc(GradingRecord.id))
         .limit(limit)
     )
-    if before is not None:
-        statement = statement.where(
-            tuple_(Submission.submission_number, GradingRecord.id) < tuple_(*map(literal, before)),
-        )
+    if filters:
+        statement = statement.where(and_(*filters))
     return db.execute(statement).scalars().all()
 
 
-def get_total_number_of_grading_records(db: Session) -> int:
-    return db.query(GradingRecord).count()
+def count_grading_records(db: Session, search_params: GradingRecordSearch | None = None) -> int:
+    statement = (
+        select(func.count())
+        .select_from(GradingRecord)
+        .join(GradingRecord.submission)
+        .join(GradingRecord.original_item)
+    )
+    filters = grading_record_search_filters(search_params)
+    if filters:
+        statement = statement.where(and_(*filters))
+    return db.execute(statement).scalar_one()
 
 
 def delete_grading_record_by_id(
