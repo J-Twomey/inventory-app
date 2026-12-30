@@ -97,7 +97,6 @@ function makeRoomForValues(scale) {
 const feesDataset = {
   label: 'Grading fees',
   data: [],
-  hidden: true,
   backgroundColor: color('--chart-fees'),
   borderRadius: 4,
   maxBarThickness: 40,
@@ -117,7 +116,7 @@ function createChart(canvas) {
           borderColor: color('--surface'),
           // A gap between the two parts of a stacked bar
           borderWidth: ({ chart, dataIndex }) =>
-            isPurchases && chart.isDatasetVisible(1) && chart.data.datasets[1].data[dataIndex] > 0
+            chart.isDatasetVisible(1) && chart.data.datasets[1].data[dataIndex] > 0
               ? { top: 2 }
               : 0,
           backgroundColor: ({ raw }) => color(raw < 0 ? '--danger' : '--accent'),
@@ -145,7 +144,6 @@ function createChart(canvas) {
         },
         y: {
           stacked: true,
-          beginAtZero: true,
           afterDataLimits: makeRoomForValues,
           border: { display: false },
           grid: { color: ({ tick }) => color(tick?.value === 0 ? '--muted' : '--hover') },

@@ -1,6 +1,5 @@
 function showInlineError(cell, message) {
-  const existing = cell.querySelector('.inline-error');
-  if (existing) existing.remove();
+  document.querySelector('.inline-error')?.remove();
 
   const tooltip = document.createElement('div');
   tooltip.className = 'inline-error';

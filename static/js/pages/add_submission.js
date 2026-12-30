@@ -101,7 +101,7 @@ function restoreFormState() {
 
   // Rebuild rows and attach listeners
   formState.item_ids.forEach(() => {
-    const row = createRow(true);
+    const row = createRow();
     tableBody.appendChild(row);
   });
 
@@ -116,7 +116,7 @@ function restoreFormState() {
 
   // Ensure at least one empty row exists
   if (tableBody.children.length === 0) {
-    tableBody.appendChild(createRow(true));
+    tableBody.appendChild(createRow());
   }
   return true;
 }
@@ -202,7 +202,7 @@ document.addEventListener('click', async (e) => {
   if (!link) return;
 
   const href = link.getAttribute('href');
-  if (!href || href === 'none' || href.startsWith('#')) return;
+  if (!href || href.startsWith('#')) return;
 
   const url = new URL(href, window.location.origin);
   if (url.pathname !== '/items_lookup') return;

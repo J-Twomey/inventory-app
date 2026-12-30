@@ -11,7 +11,7 @@ export function onHotkey(key, handler) {
     if (isTypingTarget(e.target)) return;
 
     e.preventDefault();
-    handler(e);
+    handler();
   });
 }
 

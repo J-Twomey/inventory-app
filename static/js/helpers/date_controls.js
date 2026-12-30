@@ -2,7 +2,6 @@ export function attachDateControls({
   inputId,
   decreaseBtnId,
   increaseBtnId,
-  setTodayByDefault = true,
 }) {
   const input = document.getElementById(inputId);
   const decBtn = document.getElementById(decreaseBtnId);
@@ -10,7 +9,7 @@ export function attachDateControls({
 
   if (!input || !decBtn || !incBtn) return;
 
-  if (setTodayByDefault && !input.value) {
+  if (!input.value) {
     input.value = new Date().toISOString().split('T')[0];
   }
 
