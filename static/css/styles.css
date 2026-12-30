@@ -1589,10 +1589,30 @@ main.viewport-fit {
   background: var(--chart-fees);
 }
 
-/* 340px is everything on the page other than the two rows of plots, so both rows fit the window */
 .chart-plot {
   position: relative;
-  height: max(220px, calc((100vh - 340px) / 2));
+  height: 260px;
+}
+
+/* The two rows of charts share the height left in the window, so the page doesn't scroll */
+@media (min-width: 901px) {
+  .analytics-page {
+    height: 100vh;
+    min-height: 560px;
+    padding-bottom: 24px;
+  }
+
+  .analytics-page .chart-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-page .chart-plot {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
 }
 
 /* ---------- Dialogs & messages ---------- */
