@@ -122,6 +122,35 @@ class Item(Base):
         )
 
     @hybrid_property
+    def num_submissions(self) -> int:
+        return len(self.submissions)
+
+    @num_submissions.inplace.expression
+    @classmethod
+    def _num_submissions_expression(cls) -> ColumnElement[int]:
+        return (
+            select(func.count())
+            .select_from(GradingRecord)
+            .where(GradingRecord.item_id == cls.id)
+            .correlate(cls)
+            .scalar_subquery()
+        )
+
+    @hybrid_property
+    def cracked_from_submission(self) -> bool:
+        return any(record.is_cracked for record in self.submissions)
+
+    @cracked_from_submission.inplace.expression
+    @classmethod
+    def _cracked_from_submission_expression(cls) -> ColumnElement[bool]:
+        return (
+            select(GradingRecord.id)
+            .where(GradingRecord.item_id == cls.id, GradingRecord.is_cracked.is_(true()))
+            .correlate(cls)
+            .exists()
+        )
+
+    @hybrid_property
     def purchase_price_for_totals(self) -> int:
         if self.object_variant == ObjectVariant.FROM_GROUP:
             return 0

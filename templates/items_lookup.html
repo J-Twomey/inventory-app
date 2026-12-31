@@ -1,13 +1,36 @@
 {% import 'macros/ui.html' as ui %}
-{% set lookup = true %}
 <div class="lookup" data-theme="yellow">
-  <h2>Select an item</h2>
+  <div class="page-header">
+    <h2>Select an item</h2>
+    <details class="search-dropdown" id="search-panel">
+      <summary class="btn">
+        Search options (S)
+        {% include 'search/_active_count.html' %}
+      </summary>
 
-  {% include 'items/_search_panel.html' %}
+      <form method="get" class="search-popover" id="items-lookup-form" action="/items_lookup">
+        {% if selection_mode %}
+          <input type="hidden" name="selection_mode" value="1">
+        {% endif %}
+
+        {% include 'items/_search_fields.html' %}
+
+        <div class="form-actions">
+          <a href="/items_lookup?show_limit={{ show_limit }}{% if selection_mode %}&selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
+          <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+      </form>
+    </details>
+  </div>
 
   <div class="filter-bar">
     <span class="result-count">{{ num_results }} item{{ '' if num_results == 1 else 's' }}</span>
     {% include 'search/_filter_chips.html' %}
+    <label class="max-rows">
+      <span class="lab">Max rows</span>
+      <input class="in" type="number" name="show_limit" value="{{ show_limit }}" form="items-lookup-form"
+        min="1" step="1" onchange="this.form.requestSubmit()">
+    </label>
   </div>
 
   {% include 'items/_items_table.html' %}

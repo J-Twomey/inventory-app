@@ -5,12 +5,13 @@
 const LOAD_AHEAD_PX = 1500;
 
 // Wheel input anywhere on the page scrolls the table, unless the page itself can scroll that
-// way (e.g. an open search panel pushing the page past the viewport)
+// way (e.g. in a window too short for the page's minimum height)
 function forwardWheelToTable(tableScroll) {
   document.addEventListener(
     'wheel',
     (e) => {
       if (e.ctrlKey || tableScroll.contains(e.target)) return;
+      if (e.target.closest('.search-popover')) return;
       const page = document.scrollingElement;
       const pageCanScroll =
         e.deltaY < 0 ? page.scrollTop > 0 : page.scrollTop + page.clientHeight < page.scrollHeight;

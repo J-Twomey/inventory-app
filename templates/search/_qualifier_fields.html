@@ -1,0 +1,18 @@
+<label class="check">
+  <input
+    type="checkbox"
+    name="no_qualifiers"
+    value="true" {% if form_data and form_data.no_qualifiers %}checked{% endif %}>
+  No qualifiers only
+</label>
+<div class="chip-row">
+  {% for qualifier in qualifier_enum %}
+    <label class="toggle-chip">
+      <input
+        type="checkbox"
+        name="qualifiers"
+        value="{{ qualifier.name }}" {% if form_data and qualifier in form_data.qualifiers %}checked{% endif %}>
+      {{ qualifier | enum }}
+    </label>
+  {% endfor %}
+</div>

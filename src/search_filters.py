@@ -27,6 +27,10 @@ def no_qualifiers_filter() -> ColumnElement[bool]:
     return func.json_array_length(Item.qualifiers) == 0
 
 
+def in_submission_filter(submission_number: int) -> ColumnElement[bool]:
+    return Item.submissions.any(GradingRecord.submission_number == submission_number)
+
+
 def search_column(models: SearchModels, field: str) -> Any:  # noqa: ANN401
     for model in models:
         if hasattr(model, field):
@@ -48,6 +52,8 @@ def build_search_filters(
                 filters.append(no_qualifiers_filter())
         elif field == 'qualifiers':
             filters.extend(has_qualifier_filter(q) for q in value)
+        elif field == 'in_submission':
+            filters.append(in_submission_filter(value))
         elif field.endswith('_min'):
             base_field = field.removesuffix('_min')
             column = search_column(models, base_field)

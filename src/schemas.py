@@ -281,10 +281,21 @@ class ItemSearch(SearchBase):
     purchase_price_max: int | None = None
     status: Annotated[Status | None, enum_by_name(Status)] = None
     intent: Annotated[Intent | None, enum_by_name(Intent)] = None
+    purchase_grading_company: Annotated[
+        GradingCompany | None,
+        enum_by_name(GradingCompany),
+    ] = None
+    purchase_grade: float | None = None
     cracked_from_purchase: bool | None = None
     grading_company: Annotated[GradingCompany | None, enum_by_name(GradingCompany)] = None
-    grade: float | None = None
-    cert: int | None = None
+    grade_min: float | None = None
+    grade_max: float | None = None
+    cert_min: int | None = None
+    cert_max: int | None = None
+    in_submission: int | None = None
+    num_submissions_min: int | None = None
+    num_submissions_max: int | None = None
+    cracked_from_submission: bool | None = None
     total_grading_fees_min: int | None = None
     total_grading_fees_max: int | None = None
     list_type: Annotated[ListingType | None, enum_by_name(ListingType)] = None
@@ -316,8 +327,10 @@ class GradingRecordSearch(SearchBase):
     submission_date_max: date | None = None
     return_date_min: date | None = None
     return_date_max: date | None = None
-    grade: float | None = None
-    cert: int | None = None
+    grade_min: float | None = None
+    grade_max: float | None = None
+    cert_min: int | None = None
+    cert_max: int | None = None
     is_cracked: bool | None = None
     card_cost_min: int | None = None
     card_cost_max: int | None = None

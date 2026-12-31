@@ -1,65 +1,69 @@
 {% import 'macros/ui.html' as ui %}
-<details class="panel" id="search-panel" data-default-open="false">
-  {% include 'search/_panel_summary.html' %}
+{% set company_options = [('', 'Any')] %}
+{% for gc in grading_company_enum if gc.name != 'RAW' %}
+  {% set _ = company_options.append((gc.name, gc | grading_company_enum_format)) %}
+{% endfor %}
+<details class="search-dropdown" id="search-panel">
+  <summary class="btn" tabindex="-1">
+    Search options (S)
+    {% include 'search/_active_count.html' %}
+  </summary>
 
-  <form method="get" class="panel-body" action="/grading_records_view">
-    <div class="card-grid">
-      <section class="card card-span-2">
-        <h3 class="card-title">Item</h3>
-        <div class="card-fields-2">
-          {{ ui.text_field('Name', 'name', form_data.name) }}
-          {{ ui.text_field('Set name', 'set_name', form_data.set_name) }}
-          {{ ui.enum_select('Type', 'category', category_enum, form_data.category) }}
-          {{ ui.enum_select('Language', 'language', language_enum, form_data.language) }}
-          {{ ui.text_field('Item ID', 'item_id', form_data.item_id, type='number') }}
-          {{ ui.text_field('Details', 'details', form_data.details) }}
-        </div>
-      </section>
+  <form method="get" class="search-popover search-popover-records" action="/grading_records_view">
+    <section class="search-row">
+      <h3 class="card-title">Item</h3>
+      <div class="search-fields search-fields-item">
+        {{ ui.text_field('Name', 'name', form_data.name) }}
+        {{ ui.text_field('Set name', 'set_name', form_data.set_name) }}
+        {{ ui.text_field('Details', 'details', form_data.details) }}
+        {{ ui.enum_select('Type', 'category', category_enum, form_data.category) }}
+        {{ ui.enum_select('Language', 'language', language_enum, form_data.language) }}
+        {{ ui.text_field('Item ID', 'item_id', form_data.item_id, type='number') }}
+      </div>
+    </section>
 
-      <section class="card">
-        <h3 class="card-title">Submission</h3>
-        <div class="card-fields">
-          {{ ui.text_field('Sub #', 'submission_number', form_data.submission_number, type='number') }}
-          {% set company_options = [('', 'Any')] %}
-          {% for gc in grading_company_enum if gc.name != 'RAW' %}
-            {% set _ = company_options.append((gc.name, gc | grading_company_enum_format)) %}
-          {% endfor %}
-          {{ ui.segmented('Company', 'submission_company', company_options, form_data.submission_company.name if form_data.submission_company else '') }}
-          {{ ui.range_pair('Submission date', 'submission_date', form_data, type='date') }}
-          {{ ui.range_pair('Return date', 'return_date', form_data, type='date') }}
-        </div>
-      </section>
+    <section class="search-row">
+      <h3 class="card-title">Submission</h3>
+      <div class="search-fields search-fields-submission">
+        {{ ui.text_field('Sub #', 'submission_number', form_data.submission_number, type='number') }}
+        {{ ui.segmented('Company', 'submission_company', company_options, form_data.submission_company.name if form_data.submission_company else '') }}
+        {{ ui.range_pair('Submission date', 'submission_date', form_data, type='date') }}
+        {{ ui.range_pair('Return date', 'return_date', form_data, type='date') }}
+      </div>
+    </section>
 
-      <section class="card">
-        <h3 class="card-title">Grading</h3>
-        <div class="card-fields">
-          <div class="card-fields-2">
-            {{ ui.text_field('Grade', 'grade', form_data.grade, type='number', step='any') }}
-            {{ ui.text_field('Cert #', 'cert', form_data.cert, type='number') }}
-          </div>
-          {{ ui.bool_segmented('Cracked', 'is_cracked', form_data.is_cracked) }}
-        </div>
-      </section>
+    <section class="search-row">
+      <h3 class="card-title">Grading</h3>
+      <div class="search-fields search-fields-thirds">
+        {{ ui.range_pair('Grade', 'grade', form_data, step='any') }}
+        {{ ui.range_pair('Cert #', 'cert', form_data) }}
+        {{ ui.bool_segmented('Cracked', 'is_cracked', form_data.is_cracked) }}
+      </div>
+    </section>
 
-      {% include 'search/_qualifiers_card.html' %}
+    <section class="search-row">
+      <h3 class="card-title">Cost</h3>
+      <div class="search-fields search-fields-thirds">
+        {{ ui.range_pair('Item cost ¥', 'card_cost', form_data) }}
+        {{ ui.range_pair('Grading fee ¥', 'grading_fee', form_data) }}
+        {{ ui.range_pair('Total cost ¥', 'total_cost', form_data) }}
+      </div>
+    </section>
 
-      <section class="card">
-        <h3 class="card-title">Cost</h3>
-        <div class="card-fields">
-          {{ ui.range_pair('Item cost ¥', 'card_cost', form_data) }}
-          {{ ui.range_pair('Grading fee ¥', 'grading_fee', form_data) }}
-          {{ ui.range_pair('Total cost ¥', 'total_cost', form_data) }}
-        </div>
-      </section>
+    <section class="search-row">
+      <h3 class="card-title">Result</h3>
+      <div class="search-fields search-fields-thirds">
+        {{ ui.range_pair('Return ¥', 'return_jpy', form_data) }}
+        {{ ui.range_pair('Net ¥', 'net_jpy', form_data) }}
+      </div>
+    </section>
 
-      <section class="card">
-        <h3 class="card-title">Result</h3>
-        <div class="card-fields">
-          {{ ui.range_pair('Return ¥', 'return_jpy', form_data) }}
-          {{ ui.range_pair('Net ¥', 'net_jpy', form_data) }}
-        </div>
-      </section>
-    </div>
+    <section class="search-row">
+      <h3 class="card-title">Qualifiers</h3>
+      <div class="card-fields">
+        {% include 'search/_qualifier_fields.html' %}
+      </div>
+    </section>
 
     <div class="form-actions">
       <a href="/grading_records_view" id="search-reset" class="btn btn-link">Reset all</a>

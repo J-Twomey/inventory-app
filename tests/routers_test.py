@@ -233,6 +233,13 @@ def test_item_details_missing_item_returns_404(client: TestClient) -> None:
     assert response.status_code == 404
 
 
+def test_view_items_search_form_has_every_search_field(client: TestClient) -> None:
+    response = client.get('/items_view')
+
+    field_names = set(re.findall(r'<(?:input|select)[^>]*name="(\w+)"', response.text))
+    assert field_names == set(schemas.ItemSearch.model_fields)
+
+
 def test_view_items_shows_search_result_count(
     client: TestClient,
     db_session: Session,
@@ -845,7 +852,7 @@ ADD_REFUND_FORM_DATA = {
 def test_show_add_refund_form(client: TestClient) -> None:
     response = client.get('/add_refund')
     assert response.status_code == 200
-    assert '<h1>Add refund</h1>' in response.text
+    assert '<h1 class="sr-only">Add refund</h1>' in response.text
 
 
 def test_submit_add_refund_form_redirects_to_root(client: TestClient) -> None:
@@ -1160,7 +1167,7 @@ ADD_REMUNERATION_FORM_DATA = {
 def test_show_add_remuneration_form(client: TestClient) -> None:
     response = client.get('/add_remuneration')
     assert response.status_code == 200
-    assert '<h1>Add remuneration</h1>' in response.text
+    assert '<h1 class="sr-only">Add remuneration</h1>' in response.text
 
 
 def test_add_remuneration_form_field_names_match_schema(client: TestClient) -> None:
@@ -1472,7 +1479,7 @@ ADD_EXPENSE_FORM_DATA = {
 def test_show_add_expense_form(client: TestClient) -> None:
     response = client.get('/add_expense')
     assert response.status_code == 200
-    assert '<h1>Add expense</h1>' in response.text
+    assert '<h1 class="sr-only">Add expense</h1>' in response.text
 
 
 def test_add_expense_form_field_names_match_schema(client: TestClient) -> None:
@@ -2005,7 +2012,7 @@ def test_grading_records_rows_leaves_last_record_unmarked_as_submission_end(
 
 @pytest.mark.usefixtures('records_for_search')
 def test_view_grading_records_shows_only_matching_records(client: TestClient) -> None:
-    response = client.get('/grading_records_view', params={'name': 'golem', 'grade': '9'})
+    response = client.get('/grading_records_view', params={'name': 'golem', 'grade_min': '9'})
 
     assert '1 record<' in response.text
     assert 'Golem' in response.text
@@ -2332,6 +2339,13 @@ def test_view_items_shows_totals_for_search_results_only(
         assert total in row
     assert '¥6,200' not in row
     assert '¥12,000' not in row
+
+
+def test_items_lookup_search_form_has_every_search_field(client: TestClient) -> None:
+    response = client.get('/items_lookup')
+
+    field_names = set(re.findall(r'<(?:input|select)[^>]*name="(\w+)"', response.text))
+    assert field_names - {'selection_mode', 'show_limit'} == set(schemas.ItemSearch.model_fields)
 
 
 def test_items_lookup_shows_no_totals(client: TestClient) -> None:

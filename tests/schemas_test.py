@@ -587,7 +587,7 @@ def test_grading_record_search_parses_query_string_values() -> None:
             'submission_company': 'PSA',
             'submission_date_min': '2025-05-05',
             'is_cracked': 'false',
-            'grade': '9.5',
+            'grade_min': '9.5',
             'net_jpy_min': '-500',
         },
     )
@@ -597,7 +597,7 @@ def test_grading_record_search_parses_query_string_values() -> None:
     assert search.submission_company == item_enums.GradingCompany.PSA
     assert search.submission_date_min == date(2025, 5, 5)
     assert search.is_cracked is False
-    assert search.grade == 9.5
+    assert search.grade_min == 9.5
     assert search.net_jpy_min == -500
 
 

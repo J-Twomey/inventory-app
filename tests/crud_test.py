@@ -929,6 +929,103 @@ def test_search_for_items_total_grading_fees(
     assert sorted(item.id for item in result) == expected_ids
 
 
+@pytest.mark.parametrize(
+    ('search', 'expected_ids'),
+    [
+        pytest.param({'purchase_grading_company': 'PSA'}, [2], id='purchase_company'),
+        pytest.param({'purchase_grading_company': 'RAW'}, [1, 3, 4], id='purchase_company_raw'),
+        pytest.param({'purchase_grade': '9'}, [2], id='purchase_grade'),
+        pytest.param({'in_submission': '1'}, [3], id='in_submission'),
+        pytest.param({'in_submission': '2'}, [4], id='in_older_submission'),
+        pytest.param({'in_submission': '9'}, [], id='in_unknown_submission'),
+        pytest.param({'num_submissions_min': '1'}, [3, 4], id='num_submissions_min'),
+        pytest.param({'num_submissions_max': '1'}, [1, 2, 3], id='num_submissions_max'),
+        pytest.param({'num_submissions_max': '0'}, [1, 2], id='never_submitted'),
+        pytest.param({'cracked_from_submission': 'true'}, [4], id='cracked_from_submission'),
+        pytest.param(
+            {'cracked_from_submission': 'false'},
+            [1, 2, 3],
+            id='not_cracked_from_submission',
+        ),
+    ],
+)
+def test_search_for_items_purchase_and_submission_filters(
+    db_session: Session,
+    item_factory: ItemFactory,
+    item_with_submissions_factory: Callable[..., models.Item],
+    search: dict[str, str],
+    expected_ids: list[int],
+) -> None:
+    raw = item_factory.get(idx=1)
+    graded_at_purchase = item_factory.get(
+        idx=2,
+        purchase_grading_company=item_enums.GradingCompany.PSA,
+        purchase_grade=9.0,
+        purchase_cert=123,
+    )
+    submitted_once = item_with_submissions_factory(idx=3, intent=item_enums.Intent.GRADE)
+    cracked_then_resubmitted = item_with_submissions_factory(
+        idx=4,
+        grading_record_ids=[2, 3],
+        submission_ids=[2, 3],
+        submission_numbers=[2, 3],
+        intent=item_enums.Intent.GRADE,
+        grades=[8.0, 9.0],
+        is_cracked_flags=[True, False],
+    )
+    db_session.add_all([raw, graded_at_purchase, submitted_once, cracked_then_resubmitted])
+    db_session.flush()
+
+    result = crud.search_for_items(db_session, schemas.ItemSearch.model_validate(search))
+
+    assert sorted(item.id for item in result) == expected_ids
+
+
+@pytest.mark.parametrize(
+    ('search', 'expected_ids'),
+    [
+        pytest.param({'grade_min': '9'}, [3, 4], id='grade_min'),
+        pytest.param({'grade_max': '9'}, [2, 3], id='grade_max'),
+        pytest.param({'grade_min': '8.5', 'grade_max': '9.5'}, [3], id='grade_min_and_max'),
+        pytest.param({'cert_min': '200'}, [3, 4], id='cert_min'),
+        pytest.param({'cert_max': '200'}, [2, 3], id='cert_max'),
+        pytest.param({'cert_min': '150', 'cert_max': '250'}, [3], id='cert_min_and_max'),
+    ],
+)
+def test_search_for_items_grade_and_cert_ranges(
+    db_session: Session,
+    item_factory: ItemFactory,
+    item_with_submissions_factory: Callable[..., models.Item],
+    search: dict[str, str],
+    expected_ids: list[int],
+) -> None:
+    raw = item_factory.get(idx=1)
+    graded_at_purchase = item_factory.get(
+        idx=2,
+        purchase_grading_company=item_enums.GradingCompany.PSA,
+        purchase_grade=8.0,
+        purchase_cert=100,
+    )
+    submitted = [
+        item_with_submissions_factory(
+            idx=idx,
+            grading_record_ids=[idx],
+            submission_ids=[idx],
+            submission_numbers=[idx],
+            intent=item_enums.Intent.GRADE,
+            grades=[grade],
+            certs=[cert],
+        )
+        for idx, grade, cert in ((3, 9.0, 200), (4, 10.0, 300))
+    ]
+    db_session.add_all([raw, graded_at_purchase, *submitted])
+    db_session.flush()
+
+    result = crud.search_for_items(db_session, schemas.ItemSearch.model_validate(search))
+
+    assert sorted(item.id for item in result) == expected_ids
+
+
 def test_edit_item_no_item_found(
     db_session: Session,
     item_factory: ItemFactory,
@@ -1547,8 +1644,11 @@ def test_search_for_grading_records_no_records(db_session: Session) -> None:
         pytest.param({'submission_company': 'CGC'}, [3], id='submission_company'),
         pytest.param({'submission_date_min': '2025-02-01'}, [3, 2], id='submission_date_min'),
         pytest.param({'submission_date_max': '2025-02-01'}, [2, 1], id='submission_date_max'),
-        pytest.param({'grade': '8'}, [1], id='grade_of_cracked_record'),
-        pytest.param({'cert': '222'}, [2], id='cert'),
+        pytest.param({'grade_max': '8'}, [1], id='grade_of_cracked_record'),
+        pytest.param({'grade_min': '8.5'}, [2], id='grade_min'),
+        pytest.param({'grade_min': '8', 'grade_max': '9'}, [2, 1], id='grade_min_and_max'),
+        pytest.param({'cert_min': '222'}, [2], id='cert_min'),
+        pytest.param({'cert_max': '111'}, [1], id='cert_max'),
         pytest.param({'is_cracked': 'true'}, [1], id='cracked'),
         pytest.param({'is_cracked': 'false'}, [3, 2], id='not_cracked'),
         pytest.param({'card_cost_max': '0'}, [1], id='cracked_record_has_no_card_cost'),
@@ -1557,7 +1657,7 @@ def test_search_for_grading_records_no_records(db_session: Session) -> None:
         pytest.param({'total_cost_min': '5000'}, [3], id='total_cost_without_fee'),
         pytest.param({'return_jpy_min': '0'}, [2], id='return_jpy_leaves_out_cracked_record'),
         pytest.param({'net_jpy_min': '1700', 'net_jpy_max': '1700'}, [2], id='net_jpy'),
-        pytest.param({'name': 'Unown', 'cert': '222'}, [], id='all_criteria_must_match'),
+        pytest.param({'name': 'Unown', 'cert_min': '222'}, [], id='all_criteria_must_match'),
     ],
 )
 @pytest.mark.usefixtures('records_for_search')

@@ -7,12 +7,11 @@
 {% block crumb %}<a class="crumb" href="/" tabindex="-1">← Home</a>{% endblock %}
 
 {% block page_actions %}
+  {% include 'items/_search_panel.html' %}
   <a href="/add_item" class="btn btn-primary" tabindex="-1">+ Add item</a>
 {% endblock %}
 
 {% block content %}
-  {% include 'items/_search_panel.html' %}
-
   <div class="fit-column">
     <div class="filter-bar">
       <span class="result-count">{{ num_results }} item{{ '' if num_results == 1 else 's' }}</span>

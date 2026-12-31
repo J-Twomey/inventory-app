@@ -1,4 +1,4 @@
-function isFormField(el) {
+export function isFormField(el) {
   return el.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
 }
 

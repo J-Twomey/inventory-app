@@ -85,7 +85,8 @@ Layered, roughly in dependency order:
   field-name convention (a grading record search looks each field up on `GradingRecord`, then
   `Submission`, then `Item`): `_min`/`_max` suffixes become range filters on the matching
   column, strings are case-insensitive exact matches, everything else is exact-match.
-  `qualifiers`/`no_qualifiers` are the exceptions: `qualifiers` is a JSON-array text column, so they're matched with SQLite's
+  `in_submission` matches items with a grading record in that submission number.
+  `qualifiers`/`no_qualifiers` are the other exceptions: `qualifiers` is a JSON-array text column, so they're matched with SQLite's
   `json_each`/`json_array_length`. Every filter is SQL, so search, counts and totals all run in
   the database.
 - **`crud.py`** — all DB access. `search_for_items`, `count_items` and `get_item_totals` all

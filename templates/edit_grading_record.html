@@ -2,7 +2,7 @@
 {% import 'macros/ui.html' as ui %}
 
 {% block title %}Edit grading record{% endblock %}
-{% block heading %}{{ record.original_item.name }} <span class="heading-id">sub #{{ record.submission_number }}</span>{% endblock %}
+{% block heading %}{{ record.original_item.name }} sub #{{ record.submission_number }}{% endblock %}
 {% block theme %}gray{% endblock %}
 
 {% block crumb %}<a class="crumb" href="{{ grading_records_view_url }}">← Grading Records</a>{% endblock %}

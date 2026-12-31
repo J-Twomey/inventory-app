@@ -1,106 +1,18 @@
-{# Shared by items_view.html and items_lookup.html; `lookup` limits the fields to the lookup dialog's set #}
-{% import 'macros/ui.html' as ui %}
-{% set panel_open = lookup %}
-<details class="panel" id="search-panel" data-default-open="{{ 'true' if panel_open else 'false' }}" {% if panel_open %}open{% endif %}>
-  {% include 'search/_panel_summary.html' %}
+<details class="search-dropdown" id="search-panel">
+  <summary class="btn" tabindex="-1">
+    Search options (S)
+    {% include 'search/_active_count.html' %}
+  </summary>
 
-  <form method="get" class="panel-body"
-    {% if lookup %}id="items-lookup-form" action="/items_lookup"{% else %}action="/items_view"{% endif %}>
+  <form method="get" class="search-popover" action="/items_view">
     {% if selection_mode %}
       <input type="hidden" name="selection_mode" value="1">
     {% endif %}
 
-    <div class="card-grid">
-      <section class="card card-span-2">
-        <h3 class="card-title">General</h3>
-        <div class="card-fields-2">
-          {{ ui.text_field('Name', 'name', form_data.name) }}
-          {{ ui.text_field('Set name', 'set_name', form_data.set_name) }}
-          {{ ui.enum_select('Type', 'category', category_enum, form_data.category) }}
-          {{ ui.enum_select('Language', 'language', language_enum, form_data.language) }}
-          {{ ui.enum_select('Intent', 'intent', intent_enum, form_data.intent) }}
-          {{ ui.enum_select('Status', 'status', status_enum, form_data.status) }}
-          {% if not lookup %}
-            {{ ui.enum_select('Object variant', 'object_variant', object_variant_enum, form_data.object_variant) }}
-            <div></div>
-            {{ ui.bool_segmented('Group discount', 'group_discount', form_data.group_discount) }}
-            {{ ui.bool_segmented('Audit target', 'audit_target', form_data.audit_target) }}
-          {% endif %}
-          <div class="span-2">
-            {{ ui.text_field('Details', 'details', form_data.details) }}
-          </div>
-        </div>
-      </section>
-
-      {% if not lookup %}
-        <section class="card">
-          <h3 class="card-title">Grading</h3>
-          <div class="card-fields">
-            {% set company_options = [('', 'Any')] %}
-            {% for gc in grading_company_enum %}
-              {% set _ = company_options.append((gc.name, 'Raw' if gc.name == 'RAW' else gc | grading_company_enum_format)) %}
-            {% endfor %}
-            {{ ui.segmented('Company', 'grading_company', company_options, form_data.grading_company.name if form_data.grading_company else '') }}
-            <div class="card-fields-2">
-              {{ ui.text_field('Grade', 'grade', form_data.grade, type='number', step='any') }}
-              {{ ui.text_field('Cert #', 'cert', form_data.cert, type='number') }}
-            </div>
-            {{ ui.range_pair('Grading fees ¥', 'total_grading_fees', form_data) }}
-          </div>
-        </section>
-      {% endif %}
-
-      {% include 'search/_qualifiers_card.html' %}
-
-      <section class="card">
-        <h3 class="card-title">Purchase</h3>
-        <div class="card-fields">
-          {{ ui.range_pair('Purchase date', 'purchase_date', form_data, type='date') }}
-          {{ ui.range_pair('Purchase price ¥', 'purchase_price', form_data) }}
-          {{ ui.range_pair('Total cost ¥', 'total_cost', form_data) }}
-        </div>
-      </section>
-
-      {% if not lookup %}
-        <section class="card">
-          <h3 class="card-title">Listing</h3>
-          <div class="card-fields">
-            {{ ui.range_pair('List date', 'list_date', form_data, type='date') }}
-            {{ ui.enum_select('List type', 'list_type', list_type_enum, form_data.list_type) }}
-            {{ ui.enum_select('Selling platform', 'selling_platform', selling_platform_enum, form_data.selling_platform, fmt='platform') }}
-          </div>
-        </section>
-
-        <section class="card">
-          <h3 class="card-title">Sale</h3>
-          <div class="card-fields">
-            {{ ui.range_pair('Sale date', 'sale_date', form_data, type='date') }}
-            {{ ui.range_pair('Sale total', 'sale_total', form_data, step='any') }}
-            {{ ui.range_pair('Return ¥', 'return_jpy', form_data) }}
-          </div>
-        </section>
-
-        <section class="card">
-          <h3 class="card-title">Profit</h3>
-          <div class="card-fields">
-            {{ ui.range_pair('Net ¥', 'net_jpy', form_data) }}
-            {{ ui.range_pair('Net %', 'net_percent', form_data, step='any') }}
-          </div>
-        </section>
-      {% endif %}
-    </div>
+    {% include 'items/_search_fields.html' %}
 
     <div class="form-actions">
-      {% if lookup %}
-        <label class="max-rows">
-          <span class="lab">Max rows</span>
-          <input class="in" type="number" name="show_limit" value="{{ show_limit }}"
-            min="1" step="1" onchange="this.form.requestSubmit()">
-        </label>
-        <button type="button" id="search-fields-reset" class="btn btn-link">Reset all</button>
-      {% else %}
-        <a href="/items_view{% if selection_mode %}?selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
-      {% endif %}
+      <a href="/items_view{% if selection_mode %}?selection_mode=1{% endif %}" id="search-reset" class="btn btn-link">Reset all</a>
       <button type="submit" class="btn btn-primary">Search</button>
     </div>
   </form>

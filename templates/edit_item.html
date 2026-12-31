@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}Edit item #{{ item.id }}{% endblock %}
-{% block heading %}{{ item.name }} <span class="heading-id">#{{ item.id }}</span>{% endblock %}
+{% block heading %}{{ item.name }} #{{ item.id }}{% endblock %}
 {% block theme %}yellow{% endblock %}
 
 {% block crumb %}<a class="crumb" href="{{ items_view_url }}">← Items</a>{% endblock %}

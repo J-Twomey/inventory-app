@@ -910,3 +910,43 @@ def test_item_sale_currency(
 ) -> None:
     item = item_factory.get(selling_platform=selling_platform)
     assert item.sale_currency == expected_currency
+
+
+@pytest.mark.parametrize(
+    ('is_cracked_flags', 'num_submissions', 'cracked'),
+    [
+        pytest.param([], 0, False, id='no_submissions'),
+        pytest.param([False], 1, False, id='not_cracked'),
+        pytest.param([True, False], 2, True, id='older_record_cracked'),
+    ],
+)
+def test_item_submission_history_matches_sql(
+    db_session: Session,
+    item_factory: ItemFactory,
+    item_with_submissions_factory: Callable[..., Item],
+    is_cracked_flags: list[bool],
+    num_submissions: int,
+    *,
+    cracked: bool,
+) -> None:
+    if is_cracked_flags:
+        ids = list(range(1, len(is_cracked_flags) + 1))
+        item = item_with_submissions_factory(
+            idx=1,
+            grading_record_ids=ids,
+            submission_ids=ids,
+            submission_numbers=ids,
+            intent=Intent.GRADE,
+            is_cracked_flags=is_cracked_flags,
+        )
+    else:
+        item = item_factory.get(idx=1)
+    db_session.add(item)
+    db_session.flush()
+
+    in_sql = db_session.execute(
+        select(Item.num_submissions, Item.cracked_from_submission),
+    ).one()
+
+    assert (item.num_submissions, item.cracked_from_submission) == (num_submissions, cracked)
+    assert tuple(in_sql) == (num_submissions, cracked)

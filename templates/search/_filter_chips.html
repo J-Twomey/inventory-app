@@ -9,6 +9,9 @@
   'list_type': 'List type', 'selling_platform': 'Platform', 'sale_date': 'Sold',
   'sale_total': 'Sale total', 'return_jpy': 'Return ¥', 'net_jpy': 'Net ¥',
   'net_percent': 'Net %', 'cracked_from_purchase': 'Cracked from purchase',
+  'purchase_grading_company': 'Purchase company', 'purchase_grade': 'Purchase grade',
+  'in_submission': 'Sub #', 'num_submissions': 'Submissions',
+  'cracked_from_submission': 'Cracked from submission',
   'item_id': 'Item ID', 'submission_number': 'Sub #', 'submission_company': 'Company',
   'submission_date': 'Submitted', 'return_date': 'Returned', 'is_cracked': 'Cracked',
   'card_cost': 'Item cost', 'grading_fee': 'Grading fee',
@@ -23,7 +26,7 @@
     {% set shown = '≤ ' ~ value %}
   {% elif value in ('true', 'false') %}
     {% set shown = 'Yes' if value == 'true' else 'No' %}
-  {% elif base_key in ('grading_company', 'submission_company') and value != 'RAW' %}
+  {% elif base_key in ('grading_company', 'purchase_grading_company', 'submission_company') and value != 'RAW' %}
     {% set shown = value %}
   {% elif value.isupper() %}
     {% set shown = value.replace('_', ' ').title() %}

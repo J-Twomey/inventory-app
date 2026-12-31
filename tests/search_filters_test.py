@@ -144,7 +144,7 @@ def test_every_search_field_has_a_column(search_model: type[schemas.SearchBase])
         if search_model is schemas.ItemSearch
         else search_filters.GRADING_RECORD_SEARCH_MODELS
     )
-    for field in set(search_model.model_fields) - {'qualifiers', 'no_qualifiers'}:
+    for field in set(search_model.model_fields) - {'qualifiers', 'no_qualifiers', 'in_submission'}:
         base_field = field.removesuffix('_min').removesuffix('_max')
         assert search_filters.search_column(models, base_field) is not None
 

@@ -8,12 +8,11 @@
 {% block crumb %}<a class="crumb" href="/" tabindex="-1">← Home</a>{% endblock %}
 
 {% block page_actions %}
+  {% include 'grading_records/_search_panel.html' %}
   <a href="/add_submission" class="btn btn-primary" tabindex="-1">+ Add submission</a>
 {% endblock %}
 
 {% block content %}
-  {% include 'grading_records/_search_panel.html' %}
-
   <div class="fit-column">
     <div class="filter-bar">
       <span class="result-count">{{ num_results }} record{{ '' if num_results == 1 else 's' }}</span>
