@@ -1,4 +1,5 @@
 import argparse
+import logging
 import os
 import threading
 import time
@@ -16,11 +17,13 @@ from src.database import (
     Base,
     get_engine,
 )
+from src.log_filters import StaticFileFilter
 from src.routers import router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    logging.getLogger('uvicorn.access').addFilter(StaticFileFilter())
     Base.metadata.create_all(bind=get_engine())
     yield
 
