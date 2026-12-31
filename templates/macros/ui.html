@@ -273,3 +273,13 @@
     </tr>
   </thead>
 {% endmacro %}
+
+
+{% macro trapezium_link(lines, url) %}
+  <a class="trapezium" href="{{ url }}">
+    <svg viewBox="0 0 144 58" aria-hidden="true">
+      <polygon points="2,2 142,2 126,56 18,56"/>
+    </svg>
+    <span>{% for line in lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span>
+  </a>
+{% endmacro %}

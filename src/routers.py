@@ -1,5 +1,6 @@
 import os
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import date
 from typing import (
     Annotated,
@@ -28,7 +29,8 @@ from .analytics import (
     Period,
     build_era_profits,
     build_period_totals,
-    build_yearly_era_purchases,
+    build_purchase_breakdowns,
+    build_yearly_era_amounts,
 )
 from .crud import (
     SubmissionNotFoundError,
@@ -66,13 +68,13 @@ from .crud import (
     get_newest_remunerations,
     get_newest_submissions,
     get_profits_by_set,
+    get_purchase_groups,
     get_refund,
     get_remuneration,
     get_total_number_of_expenses,
     get_total_number_of_refunds,
     get_total_number_of_remunerations,
     get_total_number_of_submissions,
-    get_yearly_purchases_by_set,
     search_for_grading_records,
     search_for_items,
 )
@@ -1110,7 +1112,25 @@ def era_names(era: Era | None) -> dict[str, str]:
 
 @router.get('/purchase_breakdowns', response_class=HTMLResponse)
 def view_purchase_breakdowns(request: Request, db: DbSession) -> Response:
-    totals = build_yearly_era_purchases(get_yearly_purchases_by_set(db))
+    breakdowns = build_purchase_breakdowns(get_purchase_groups(db))
+    purchases = {
+        'year': [{'label': str(year), **asdict(t)} for year, t in breakdowns.by_year.items()],
+        'era': [{**era_names(era), **asdict(t)} for era, t in breakdowns.by_era.items()],
+        'status': [
+            {'label': format_enum(status), **asdict(t)}
+            for status, t in breakdowns.by_status.items()
+        ],
+    }
+    return templates.TemplateResponse(
+        request,
+        'purchase_breakdowns.html',
+        {'purchases': purchases},
+    )
+
+
+@router.get('/yearly_purchases_by_era', response_class=HTMLResponse)
+def view_yearly_purchases_by_era(request: Request, db: DbSession) -> Response:
+    totals = build_yearly_era_amounts(get_purchase_groups(db))
     era_purchases = {
         'labels': [str(year) for year in totals.years],
         'eras': [
@@ -1123,7 +1143,7 @@ def view_purchase_breakdowns(request: Request, db: DbSession) -> Response:
     }
     return templates.TemplateResponse(
         request,
-        'purchase_breakdowns.html',
+        'yearly_purchases_by_era.html',
         {'era_purchases': era_purchases},
     )
 

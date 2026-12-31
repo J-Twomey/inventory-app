@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import 'macros/ui.html' as ui %}
 
 {% block title %}Analytics{% endblock %}
 {% block theme %}blue{% endblock %}
@@ -6,17 +7,8 @@
 {% block page_title %}
   <h1 class="sr-only">Analytics</h1>
   <nav class="analytics-nav" aria-label="Analytics pages">
-    {% for name, url in [
-      ('Purchase', '/purchase_breakdowns'),
-      ('Profit', '/profit_breakdowns'),
-    ] %}
-      <a class="trapezium" href="{{ url }}">
-        <svg viewBox="0 0 144 58" aria-hidden="true">
-          <polygon points="2,2 142,2 126,56 18,56"/>
-        </svg>
-        <span>{{ name }}<br>Breakdowns</span>
-      </a>
-    {% endfor %}
+    {{ ui.trapezium_link(['Purchase', 'Breakdowns'], '/purchase_breakdowns') }}
+    {{ ui.trapezium_link(['Profit', 'Breakdowns'], '/profit_breakdowns') }}
   </nav>
 {% endblock %}
 

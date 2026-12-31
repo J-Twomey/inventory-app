@@ -1,97 +1,74 @@
 import {
-  VALUE_FONT_SIZE,
-  barValues,
+  barValueYen,
   color,
-  hasSegmentAbove,
+  createBarValues,
   stackedBarOptions,
-  theme,
   yen,
 } from '../helpers/bar_charts.js';
+import { onHotkey } from '../helpers/hotkeys.js';
 
 const { Chart } = window;
 
 const controls = document.getElementById('breakdown-controls');
-const { labels, eras } = JSON.parse(document.getElementById('era-purchases').textContent);
+const purchases = JSON.parse(document.getElementById('purchases').textContent);
 
-const yearTotals = labels.map((_, year) =>
-  eras.reduce((sum, { purchases }) => sum + purchases[year], 0),
-);
-const toPercentages = (purchases) =>
-  purchases.map((amount, year) => (yearTotals[year] ? (100 * amount) / yearTotals[year] : 0));
+const isAmount = () => controls.elements.unit.value === 'amount';
+const formatCount = (count) => count.toLocaleString('en-US');
 
-const isPercent = () => controls.elements.unit.value === 'percent';
+function createOptions() {
+  const options = stackedBarOptions();
+  const { x, y } = options.scales;
+  const formatYenTick = y.ticks.callback;
+  x.ticks.autoSkip = false;
+  y.ticks.precision = 0;
+  y.ticks.callback = (value) => (isAmount() ? formatYenTick(value) : formatCount(value));
+  options.plugins.tooltip.callbacks = {
+    label: ({ raw }) =>
+      isAmount() ? yen.format(raw) : `${formatCount(raw)} ${raw === 1 ? 'purchase' : 'purchases'}`,
+  };
+  return options;
+}
 
-const MIN_LABELLED_HEIGHT = 16;
-const DARK_FILLS = ['non_tcg', 'modern', 'foreign', 'group'];
-
-// Blocks too short for the text are left without a label
-const blockPercentages = {
-  id: 'blockPercentages',
-  afterDatasetsDraw(chart) {
-    if (!isPercent()) return;
-
-    const { ctx } = chart;
-    ctx.save();
-    ctx.font = `600 ${VALUE_FONT_SIZE}px ${theme.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    chart.data.datasets.forEach(({ data }, i) => {
-      ctx.fillStyle = DARK_FILLS.includes(eras[i].key) ? '#fff' : color('--ink');
-      chart.getDatasetMeta(i).data.forEach(({ x, y, base }, year) => {
-        if (base - y < MIN_LABELLED_HEIGHT) return;
-        ctx.fillText(`${Math.round(data[year])}%`, x, (y + base) / 2);
-      });
-    });
-    ctx.restore();
-  },
-};
-
-const options = stackedBarOptions();
-const formatYenTick = options.scales.y.ticks.callback;
-options.scales.y.ticks.callback = (value) => (isPercent() ? `${value}%` : formatYenTick(value));
-Object.assign(options.plugins.tooltip, {
-  displayColors: true,
-  boxPadding: 4,
-  filter: ({ raw }) => raw !== 0,
-  // Same order as the stack, top to bottom
-  itemSort: (a, b) => b.datasetIndex - a.datasetIndex,
-  callbacks: {
-    label: ({ dataset, raw }) =>
-      `${dataset.label}: ${isPercent() ? `${raw.toFixed(1)}%` : yen.format(raw)}`,
-    footer: ([{ dataIndex }]) => `Total: ${yen.format(yearTotals[dataIndex])}`,
-  },
-});
+function createChart(canvas) {
+  const bars = purchases[canvas.dataset.series];
+  return new Chart(canvas, {
+    type: 'bar',
+    plugins: [
+      createBarValues((value) => (isAmount() ? barValueYen.format(value) : formatCount(value))),
+    ],
+    data: {
+      labels: bars.map(({ label }) => label),
+      datasets: [
+        {
+          data: [],
+          backgroundColor: bars.map(({ key }) => color(key ? `--era-${key}` : '--accent')),
+          borderRadius: 4,
+          maxBarThickness: 40,
+        },
+      ],
+    },
+    options: createOptions(),
+  });
+}
 
 // The canvas doesn't redraw by itself when the web font arrives
 await document.fonts.ready;
-const chart = new Chart(document.getElementById('era-chart'), {
-  type: 'bar',
-  plugins: [barValues, blockPercentages],
-  data: {
-    labels,
-    datasets: eras.map(({ key, label }) => ({
-      label,
-      data: [],
-      backgroundColor: color(`--era-${key}`),
-      borderColor: color('--surface'),
-      borderWidth: (context) => (hasSegmentAbove(context) ? { top: 2 } : 0),
-      borderRadius: (context) => (hasSegmentAbove(context) ? 0 : 4),
-      maxBarThickness: 90,
-    })),
-  },
-  options,
-});
+const charts = [...document.querySelectorAll('canvas[data-series]')].map((canvas) => ({
+  bars: purchases[canvas.dataset.series],
+  chart: createChart(canvas),
+}));
 
-function renderChart() {
-  const percent = isPercent();
-  chart.data.datasets.forEach((dataset, i) => {
-    const { purchases } = eras[i];
-    dataset.data = percent ? toPercentages(purchases) : purchases;
+function renderCharts() {
+  const unit = controls.elements.unit.value;
+  document.querySelectorAll('.unit-title').forEach((title) => {
+    title.textContent = isAmount() ? 'Yen Spent' : 'Number of Purchases';
   });
-  chart.options.scales.y.max = percent ? 100 : undefined;
-  chart.options.plugins.barValues.show = !percent;
-  chart.update();
+  charts.forEach(({ bars, chart }) => {
+    chart.data.datasets[0].data = bars.map((bar) => bar[unit]);
+    chart.update();
+  });
 }
 
-controls.addEventListener('change', renderChart);
-renderChart();
+controls.addEventListener('change', renderCharts);
+onHotkey('y', () => controls.querySelector('input[name="unit"]:not(:checked)').click());
+renderCharts();

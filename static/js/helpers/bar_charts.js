@@ -11,7 +11,7 @@ const shortYen = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
-const barValueYen = new Intl.NumberFormat('en-US', {
+export const barValueYen = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'JPY',
   notation: 'compact',

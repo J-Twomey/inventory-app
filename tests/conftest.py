@@ -22,6 +22,7 @@ from sqlalchemy.orm import (
 
 from main import app
 from src import item_enums
+from src.analytics import PurchaseGroup
 from src.database import (
     Base,
     get_db,
@@ -659,6 +660,26 @@ def item_with_submissions_factory(
         return item
 
     return get
+
+
+def purchase_group(
+    *,
+    year: int = 2026,
+    set_name: str = 'Base Set',
+    status: item_enums.Status = item_enums.Status.STORAGE,
+    object_variant: item_enums.ObjectVariant = item_enums.ObjectVariant.STANDARD,
+    count: int = 1,
+    amount: int = 0,
+) -> PurchaseGroup:
+    return PurchaseGroup(
+        year=year,
+        set_name=set_name,
+        language=item_enums.Language.JAPANESE,
+        status=status,
+        object_variant=object_variant,
+        count=count,
+        amount=amount,
+    )
 
 
 def form_field_names(html: str) -> set[str]:

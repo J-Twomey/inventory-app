@@ -4,17 +4,20 @@ import pytest
 
 from src.analytics import (
     EraProfit,
+    GroupTotals,
     Period,
     PeriodTotals,
     SalesTotals,
     SetProfits,
-    SetPurchases,
     build_era_profits,
     build_period_totals,
-    build_yearly_era_purchases,
+    build_purchase_breakdowns,
+    build_yearly_era_amounts,
 )
 from src.eras import Era
-from src.item_enums import Language
+from src.item_enums import Language, ObjectVariant, Status
+
+from .conftest import purchase_group
 
 
 @pytest.mark.parametrize(
@@ -115,36 +118,36 @@ def test_period_totals_profit_loss_after_fees_subtracts_grading_fees() -> None:
     assert PeriodTotals('2026', 700, 500, 200, 50, 0).profit_loss_after_fees == -250
 
 
-def test_build_yearly_era_purchases_sums_sets_of_the_same_era() -> None:
-    totals = build_yearly_era_purchases(
+def test_build_yearly_era_amounts_sums_sets_of_the_same_era() -> None:
+    totals = build_yearly_era_amounts(
         [
-            SetPurchases(2026, 'Base Set', Language.JAPANESE, 100),
-            SetPurchases(2026, 'Jungle', Language.JAPANESE, 20),
+            purchase_group(year=2026, set_name='Base Set', amount=100),
+            purchase_group(year=2026, set_name='Jungle', amount=20),
         ],
     )
     assert totals.by_era[Era.OLD_BACK] == [120]
 
 
-def test_build_yearly_era_purchases_puts_unmapped_sets_under_none() -> None:
-    totals = build_yearly_era_purchases(
-        [SetPurchases(2026, 'Not A Set', Language.JAPANESE, 100)],
+def test_build_yearly_era_amounts_puts_unmapped_sets_under_none() -> None:
+    totals = build_yearly_era_amounts(
+        [purchase_group(year=2026, set_name='Not A Set', amount=100)],
     )
     assert totals.by_era[None] == [100]
 
 
-def test_build_yearly_era_purchases_includes_years_without_purchases() -> None:
-    totals = build_yearly_era_purchases(
+def test_build_yearly_era_amounts_includes_years_without_groups() -> None:
+    totals = build_yearly_era_amounts(
         [
-            SetPurchases(2024, 'Base Set', Language.JAPANESE, 100),
-            SetPurchases(2026, 'Base Set', Language.JAPANESE, 20),
+            purchase_group(year=2024, set_name='Base Set', amount=100),
+            purchase_group(year=2026, set_name='Base Set', amount=20),
         ],
     )
     assert totals.years == [2024, 2025, 2026]
     assert totals.by_era[Era.OLD_BACK] == [100, 0, 20]
 
 
-def test_build_yearly_era_purchases_without_purchases() -> None:
-    totals = build_yearly_era_purchases([])
+def test_build_yearly_era_amounts_without_groups() -> None:
+    totals = build_yearly_era_amounts([])
     assert totals.years == []
     assert totals.by_era == {era: [] for era in [*Era, None]}
 
@@ -173,3 +176,102 @@ def test_build_era_profits_orders_eras_with_none_last() -> None:
 
 def test_era_profit_percent_without_cost() -> None:
     assert EraProfit(Era.MODERN, net_jpy=100, total_cost=0, num_sold=1).percent == 0
+
+
+def test_build_purchase_breakdowns_sums_by_year_including_empty_years() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(year=2024, set_name='Base Set', count=2),
+            purchase_group(year=2024, set_name='sv9', count=3),
+            purchase_group(year=2026, count=4),
+        ],
+    )
+    assert {year: t.count for year, t in breakdowns.by_year.items()} == {2024: 5, 2025: 0, 2026: 4}
+
+
+def test_build_purchase_breakdowns_sums_by_era() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(set_name='Base Set', count=2),
+            purchase_group(set_name='Jungle', count=3),
+            purchase_group(set_name='Not A Set', count=4),
+        ],
+    )
+    assert {era: t.count for era, t in breakdowns.by_era.items()} == {Era.OLD_BACK: 5, None: 4}
+
+
+def test_build_purchase_breakdowns_sums_by_status() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(year=2025, status=Status.STORAGE, count=2),
+            purchase_group(year=2026, status=Status.STORAGE, count=3),
+            purchase_group(status=Status.CLOSED, count=4),
+        ],
+    )
+    assert {status: t.count for status, t in breakdowns.by_status.items()} == {
+        **dict.fromkeys(Status, 0),
+        Status.STORAGE: 5,
+        Status.CLOSED: 4,
+    }
+
+
+def test_build_purchase_breakdowns_by_year_includes_group_purchases_but_not_their_items() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(object_variant=ObjectVariant.GROUP_PURCHASE, count=1),
+            purchase_group(object_variant=ObjectVariant.FROM_GROUP, count=5),
+        ],
+    )
+    assert breakdowns.by_year[2026].count == 1
+
+
+@pytest.mark.parametrize(
+    'object_variant',
+    [
+        pytest.param(ObjectVariant.GROUP_PURCHASE, id='group_purchase'),
+        pytest.param(ObjectVariant.FROM_GROUP, id='from_group'),
+    ],
+)
+def test_build_purchase_breakdowns_by_era_leaves_out_groups(object_variant: ObjectVariant) -> None:
+    breakdowns = build_purchase_breakdowns([purchase_group(object_variant=object_variant)])
+    assert breakdowns.by_era == {}
+
+
+@pytest.mark.parametrize(
+    'object_variant',
+    [
+        pytest.param(ObjectVariant.GROUP_PURCHASE, id='group_purchase'),
+        pytest.param(ObjectVariant.FROM_GROUP, id='from_group'),
+    ],
+)
+def test_build_purchase_breakdowns_by_status_leaves_out_groups(
+    object_variant: ObjectVariant,
+) -> None:
+    breakdowns = build_purchase_breakdowns([purchase_group(object_variant=object_variant)])
+    assert breakdowns.by_status == dict.fromkeys(Status, GroupTotals())
+
+
+def test_build_purchase_breakdowns_without_purchases() -> None:
+    assert build_purchase_breakdowns([]).by_year == {}
+
+
+def test_build_purchase_breakdowns_sums_amounts() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(set_name='Base Set', amount=100),
+            purchase_group(set_name='Jungle', amount=20),
+        ],
+    )
+    assert breakdowns.by_year[2026].amount == 120
+    assert breakdowns.by_era[Era.OLD_BACK].amount == 120
+    assert breakdowns.by_status[Status.STORAGE].amount == 120
+
+
+def test_build_purchase_breakdowns_by_year_includes_group_purchase_amounts() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(object_variant=ObjectVariant.STANDARD, amount=100),
+            purchase_group(object_variant=ObjectVariant.GROUP_PURCHASE, amount=20),
+        ],
+    )
+    assert breakdowns.by_year[2026].amount == 120

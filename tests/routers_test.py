@@ -2603,7 +2603,28 @@ def test_view_purchase_breakdowns_without_items(client: TestClient) -> None:
     assert client.get('/purchase_breakdowns').status_code == 200
 
 
-def test_view_purchase_breakdowns_contains_era_totals(
+def test_view_purchase_breakdowns_links_to_yearly_purchases_by_era(client: TestClient) -> None:
+    assert 'href="/yearly_purchases_by_era"' in client.get('/purchase_breakdowns').text
+
+
+def test_view_purchase_breakdowns_contains_status_totals(
+    client: TestClient,
+    db_session: Session,
+    item_factory: ItemFactory,
+) -> None:
+    db_session.add(item_factory.get(status=item_enums.Status.VAULT, purchase_price=1234))
+    db_session.flush()
+
+    assert (
+        '{"amount": 1234, "count": 1, "label": "Vault"}' in client.get('/purchase_breakdowns').text
+    )
+
+
+def test_view_yearly_purchases_by_era_without_items(client: TestClient) -> None:
+    assert client.get('/yearly_purchases_by_era').status_code == 200
+
+
+def test_view_yearly_purchases_by_era_contains_totals(
     client: TestClient,
     db_session: Session,
     item_factory: ItemFactory,
@@ -2617,7 +2638,7 @@ def test_view_purchase_breakdowns_contains_era_totals(
     )
     db_session.flush()
 
-    response = client.get('/purchase_breakdowns')
+    response = client.get('/yearly_purchases_by_era')
 
     assert '{"key": "none", "label": "None", "purchases": [1234]}' in response.text
 

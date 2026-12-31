@@ -1,11 +1,11 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
 
 from .eras import Era, era_for_set
-from .item_enums import Language
+from .item_enums import Language, ObjectVariant, Status
 
 
 class Period(Enum):
@@ -110,34 +110,57 @@ def build_period_totals(
 
 
 @dataclass(frozen=True)
-class SetPurchases:
-    year: int
-    set_name: str
-    language: Language
-    amount: int
+class GroupTotals:
+    count: int = 0
+    amount: int = 0
+
+    def __add__(self, other: 'GroupTotals') -> 'GroupTotals':
+        return GroupTotals(self.count + other.count, self.amount + other.amount)
 
 
 @dataclass(frozen=True)
-class YearlyEraPurchases:
+class ItemGroup:
+    """
+    Items that share a year, set and language, with their number and total yen. Subclasses decide
+    what the year and amount are, and add any other fields the items share.
+    """
+
+    year: int
+    set_name: str
+    language: Language
+    count: int
+    amount: int
+
+    @property
+    def era(self) -> Era | None:
+        return era_for_set(self.set_name, self.language)
+
+    @property
+    def totals(self) -> GroupTotals:
+        return GroupTotals(self.count, self.amount)
+
+
+@dataclass(frozen=True)
+class YearlyEraAmounts:
     years: list[int]
     by_era: dict[Era | None, list[int]]
 
 
-def build_yearly_era_purchases(set_purchases: Sequence[SetPurchases]) -> YearlyEraPurchases:
+def build_yearly_era_amounts(groups: Sequence[ItemGroup]) -> YearlyEraAmounts:
     """
-    Totals per era for every year from the first purchase to the last. Every era is included, and
-    purchases without one are under None.
+    Amounts per era for every year from the first group to the last. Every era is included, and
+    groups without one are under None.
     """
-    totals: Counter[tuple[Era | None, int]] = Counter()
-    for p in set_purchases:
-        totals[era_for_set(p.set_name, p.language), p.year] += p.amount
+    amounts: Counter[tuple[Era | None, int]] = Counter()
+    for g in groups:
+        amounts[g.era, g.year] += g.amount
 
-    purchase_years = [p.year for p in set_purchases]
-    years = list(range(min(purchase_years), max(purchase_years) + 1)) if purchase_years else []
+    group_years = [g.year for g in groups]
+    years = list(range(min(group_years), max(group_years) + 1)) if group_years else []
     eras: list[Era | None] = [*Era, None]
-    return YearlyEraPurchases(
+    return YearlyEraAmounts(
         years=years,
-        by_era={era: [totals[era, year] for year in years] for era in eras},
+        by_era={era: [amounts[era, year] for year in years] for era in eras},
     )
 
 
@@ -166,7 +189,6 @@ class EraProfit:
 
 
 def build_era_profits(set_profits: Sequence[SetProfits]) -> list[EraProfit]:
-    """Eras without any sold items are left out"""
     by_era: dict[Era | None, list[SetProfits]] = {}
     for p in set_profits:
         by_era.setdefault(era_for_set(p.set_name, p.language), []).append(p)
@@ -181,3 +203,42 @@ def build_era_profits(set_profits: Sequence[SetProfits]) -> list[EraProfit]:
         for era in [*Era, None]
         if era in by_era
     ]
+
+
+@dataclass(frozen=True)
+class PurchaseGroup(ItemGroup):
+    status: Status
+    object_variant: ObjectVariant
+
+
+@dataclass(frozen=True)
+class PurchaseBreakdowns:
+    by_year: dict[int, GroupTotals]
+    by_era: dict[Era | None, GroupTotals]
+    by_status: dict[Status, GroupTotals]
+
+
+def build_purchase_breakdowns(groups: Sequence[PurchaseGroup]) -> PurchaseBreakdowns:
+    """
+    A group purchase counts as one purchase in its year. Eras and statuses only include items
+    bought individually, so they leave out both group purchases and the items that came from them.
+
+    Years and statuses without any purchases are included, but eras aren't.
+    """
+    by_year: defaultdict[int, GroupTotals] = defaultdict(GroupTotals)
+    by_era: defaultdict[Era | None, GroupTotals] = defaultdict(GroupTotals)
+    by_status: defaultdict[Status, GroupTotals] = defaultdict(GroupTotals)
+    for g in groups:
+        if g.object_variant == ObjectVariant.FROM_GROUP:
+            continue
+        by_year[g.year] += g.totals
+        if g.object_variant == ObjectVariant.STANDARD:
+            by_era[g.era] += g.totals
+            by_status[g.status] += g.totals
+
+    years = range(min(by_year), max(by_year) + 1) if by_year else []
+    return PurchaseBreakdowns(
+        by_year={year: by_year[year] for year in years},
+        by_era={era: by_era[era] for era in [*Era, None] if era in by_era},
+        by_status={status: by_status[status] for status in Status},
+    )

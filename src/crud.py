@@ -21,7 +21,7 @@ from sqlalchemy.orm import (
 )
 from sqlalchemy.sql.elements import ColumnElement
 
-from .analytics import SalesTotals, SetProfits, SetPurchases
+from .analytics import PurchaseGroup, SalesTotals, SetProfits
 from .database import Base
 from .item_enums import (
     GradingCompany,
@@ -191,16 +191,17 @@ def get_monthly_purchases(db: Session) -> dict[date, int]:
     return {month: total for month, (total,) in monthly_sums.items()}
 
 
-def get_yearly_purchases_by_set(db: Session) -> list[SetPurchases]:
-    """Purchase price + import fee of the items bought in each year, per set and language"""
+def get_purchase_groups(db: Session) -> list[PurchaseGroup]:
+    """The amount is purchase price + import fee"""
     year = extract('year', Item.purchase_date)
     amount = func.sum(Item.purchase_price_for_totals + Item.import_fee)
-    statement = (
-        select(year, Item.set_name, Item.language, amount)
-        .where(Item.purchase_date.is_not(None))
-        .group_by(year, Item.set_name, Item.language)
+    keys = (year, Item.set_name, Item.language)
+    purchase_keys = (Item.status, Item.object_variant)
+    statement = select(*keys, func.count(), amount, *purchase_keys).group_by(
+        *keys,
+        *purchase_keys,
     )
-    return [SetPurchases(*row) for row in db.execute(statement)]
+    return [PurchaseGroup(*row) for row in db.execute(statement)]
 
 
 def get_profits_by_set(db: Session) -> list[SetProfits]:
