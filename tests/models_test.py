@@ -8,6 +8,7 @@ from src import (
     crud,
     item_enums,
 )
+from src.item_enums import Intent, Route
 from src.models import (
     GradingRecord,
     Item,
@@ -160,6 +161,44 @@ def test_total_cost_for_totals(
         select(Item.total_cost_for_totals).where(Item.id == item.id),
     ).scalar()
     assert sql_value == expected
+
+
+@pytest.mark.parametrize(
+    ('intent', 'purchase_grade', 'has_grading_record', 'expected'),
+    [
+        pytest.param(Intent.KEEP, None, False, Route.RAW_KEEP, id='raw_keep'),
+        pytest.param(Intent.SELL, None, False, Route.RAW_SELL, id='raw_sell'),
+        pytest.param(Intent.TBD, None, False, Route.RAW_SELL, id='raw_tbd'),
+        pytest.param(Intent.KEEP, None, True, Route.SUBMIT_KEEP, id='raw_with_record_keep'),
+        pytest.param(Intent.SELL, None, True, Route.SUBMIT_SELL, id='raw_with_record_sell'),
+        pytest.param(Intent.GRADE, None, True, Route.SUBMIT_SELL, id='raw_with_record_grade'),
+        pytest.param(Intent.GRADE, None, False, Route.SUBMIT_SELL, id='raw_grade_without_record'),
+        pytest.param(Intent.KEEP, 9, False, Route.GRADED_KEEP, id='graded_keep'),
+        pytest.param(Intent.SELL, 9, False, Route.GRADED_SELL, id='graded_sell'),
+        pytest.param(Intent.KEEP, 9, True, Route.GRADED_KEEP, id='graded_with_record_keep'),
+        pytest.param(Intent.GRADE, 9, True, Route.GRADED_SELL, id='graded_with_record_grade'),
+    ],
+)
+def test_route(
+    db_session: Session,
+    item_factory: ItemFactory,
+    item_with_submissions_factory: Callable[..., Item],
+    intent: Intent,
+    purchase_grade: float | None,
+    has_grading_record: bool,
+    expected: Route,
+) -> None:
+    if has_grading_record:
+        item = item_with_submissions_factory(intent=intent, purchase_grade=purchase_grade)
+    else:
+        item = item_factory.get(intent=intent, purchase_grade=purchase_grade)
+        db_session.add(item)
+        db_session.flush()
+
+    # Python side
+    assert item.route == expected
+    # SQL expression side
+    assert db_session.scalar(select(Item.route).where(Item.id == item.id)) == expected
 
 
 def test_grading_company_no_submission_no_crack(

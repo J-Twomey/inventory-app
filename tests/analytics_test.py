@@ -15,7 +15,7 @@ from src.analytics import (
     build_yearly_era_amounts,
 )
 from src.eras import Era
-from src.item_enums import Language, ObjectVariant, Status
+from src.item_enums import Language, ObjectVariant, Route, Status
 
 from .conftest import purchase_group
 
@@ -253,6 +253,35 @@ def test_build_purchase_breakdowns_by_status_leaves_out_groups(
 
 def test_build_purchase_breakdowns_without_purchases() -> None:
     assert build_purchase_breakdowns([]).by_year == {}
+
+
+def test_build_purchase_breakdowns_sums_by_route() -> None:
+    breakdowns = build_purchase_breakdowns(
+        [
+            purchase_group(year=2025, route=Route.RAW_KEEP, count=2),
+            purchase_group(year=2026, route=Route.RAW_KEEP, count=3),
+            purchase_group(route=Route.GRADED_SELL, count=4),
+        ],
+    )
+    assert {route: t.count for route, t in breakdowns.by_route.items()} == {
+        **dict.fromkeys(Route, 0),
+        Route.RAW_KEEP: 5,
+        Route.GRADED_SELL: 4,
+    }
+
+
+@pytest.mark.parametrize(
+    'object_variant',
+    [
+        pytest.param(ObjectVariant.GROUP_PURCHASE, id='group_purchase'),
+        pytest.param(ObjectVariant.FROM_GROUP, id='from_group'),
+    ],
+)
+def test_build_purchase_breakdowns_by_route_leaves_out_groups(
+    object_variant: ObjectVariant,
+) -> None:
+    breakdowns = build_purchase_breakdowns([purchase_group(object_variant=object_variant)])
+    assert breakdowns.by_route == dict.fromkeys(Route, GroupTotals())
 
 
 def test_build_purchase_breakdowns_sums_amounts() -> None:

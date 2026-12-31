@@ -668,6 +668,7 @@ def purchase_group(
     set_name: str = 'Base Set',
     status: item_enums.Status = item_enums.Status.STORAGE,
     object_variant: item_enums.ObjectVariant = item_enums.ObjectVariant.STANDARD,
+    route: item_enums.Route = item_enums.Route.RAW_KEEP,
     count: int = 1,
     amount: int = 0,
 ) -> PurchaseGroup:
@@ -677,6 +678,7 @@ def purchase_group(
         language=item_enums.Language.JAPANESE,
         status=status,
         object_variant=object_variant,
+        route=route,
         count=count,
         amount=amount,
     )

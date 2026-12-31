@@ -40,6 +40,7 @@ from .item_enums import (
     Qualifier,
     RefundReason,
     RemunerationSource,
+    Route,
     SaleCurrency,
     SellingPlatform,
     Status,
@@ -303,6 +304,37 @@ class Item(Base):
                 (latest_cracked.is_(true()), literal(None, type_=Integer())),
                 else_=latest_cert,
             ),
+        )
+
+    @hybrid_property
+    def route(self) -> Route:
+        is_keep = self.intent == Intent.KEEP
+        if self.purchase_grade is not None:
+            return Route.GRADED_KEEP if is_keep else Route.GRADED_SELL
+        if self.submissions or self.intent == Intent.GRADE:
+            return Route.SUBMIT_KEEP if is_keep else Route.SUBMIT_SELL
+        return Route.RAW_KEEP if is_keep else Route.RAW_SELL
+
+    @route.inplace.expression
+    @classmethod
+    def _route_expression(cls) -> ColumnElement[Route]:
+        has_grading_records = (
+            select(GradingRecord.id).where(GradingRecord.item_id == cls.id).correlate(cls).exists()
+        )
+
+        def keep_or_not(keep: Route, not_keep: Route) -> ColumnElement[Route]:
+            return case(
+                (cls.intent == Intent.KEEP, literal(keep, type_=EnumInt(Route))),
+                else_=literal(not_keep, type_=EnumInt(Route)),
+            )
+
+        return case(
+            (cls.purchase_grade.is_not(None), keep_or_not(Route.GRADED_KEEP, Route.GRADED_SELL)),
+            (
+                or_(has_grading_records, cls.intent == Intent.GRADE),
+                keep_or_not(Route.SUBMIT_KEEP, Route.SUBMIT_SELL),
+            ),
+            else_=keep_or_not(Route.RAW_KEEP, Route.RAW_SELL),
         )
 
     @hybrid_property

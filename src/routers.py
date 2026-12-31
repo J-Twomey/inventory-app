@@ -1120,6 +1120,9 @@ def view_purchase_breakdowns(request: Request, db: DbSession) -> Response:
             {'label': format_enum(status), **asdict(t)}
             for status, t in breakdowns.by_status.items()
         ],
+        'route': [
+            {'label': format_enum(route), **asdict(t)} for route, t in breakdowns.by_route.items()
+        ],
     }
     return templates.TemplateResponse(
         request,

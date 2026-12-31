@@ -5,7 +5,7 @@ from datetime import date
 from enum import Enum
 
 from .eras import Era, era_for_set
-from .item_enums import Language, ObjectVariant, Status
+from .item_enums import Language, ObjectVariant, Route, Status
 
 
 class Period(Enum):
@@ -209,6 +209,7 @@ def build_era_profits(set_profits: Sequence[SetProfits]) -> list[EraProfit]:
 class PurchaseGroup(ItemGroup):
     status: Status
     object_variant: ObjectVariant
+    route: Route
 
 
 @dataclass(frozen=True)
@@ -216,18 +217,21 @@ class PurchaseBreakdowns:
     by_year: dict[int, GroupTotals]
     by_era: dict[Era | None, GroupTotals]
     by_status: dict[Status, GroupTotals]
+    by_route: dict[Route, GroupTotals]
 
 
 def build_purchase_breakdowns(groups: Sequence[PurchaseGroup]) -> PurchaseBreakdowns:
     """
-    A group purchase counts as one purchase in its year. Eras and statuses only include items
-    bought individually, so they leave out both group purchases and the items that came from them.
+    A group purchase counts as one purchase in its year. Eras, statuses and routes only
+    include items bought individually, so they leave out both group purchases and the items that
+    came from them.
 
-    Years and statuses without any purchases are included, but eras aren't.
+    Years, statuses and routes without any purchases are included, but eras aren't.
     """
     by_year: defaultdict[int, GroupTotals] = defaultdict(GroupTotals)
     by_era: defaultdict[Era | None, GroupTotals] = defaultdict(GroupTotals)
     by_status: defaultdict[Status, GroupTotals] = defaultdict(GroupTotals)
+    by_route: defaultdict[Route, GroupTotals] = defaultdict(GroupTotals)
     for g in groups:
         if g.object_variant == ObjectVariant.FROM_GROUP:
             continue
@@ -235,10 +239,12 @@ def build_purchase_breakdowns(groups: Sequence[PurchaseGroup]) -> PurchaseBreakd
         if g.object_variant == ObjectVariant.STANDARD:
             by_era[g.era] += g.totals
             by_status[g.status] += g.totals
+            by_route[g.route] += g.totals
 
     years = range(min(by_year), max(by_year) + 1) if by_year else []
     return PurchaseBreakdowns(
         by_year={year: by_year[year] for year in years},
         by_era={era: by_era[era] for era in [*Era, None] if era in by_era},
         by_status={status: by_status[status] for status in Status},
+        by_route={route: by_route[route] for route in Route},
     )

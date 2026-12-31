@@ -27,7 +27,7 @@
     {% for title, series in [
       ('Year', 'year'),
       ('Era', 'era'),
-      ('Result', none),
+      ('Route', 'route'),
       ('Item Status', 'status'),
     ] %}
       <section class="chart-card">
@@ -35,9 +35,7 @@
           <h2 id="title-{{ loop.index }}"><span class="unit-title">Number of Purchases</span> per {{ title }}</h2>
         </div>
         <div class="chart-plot">
-          {% if series %}
-            <canvas data-series="{{ series }}" role="img" aria-labelledby="title-{{ loop.index }}"></canvas>
-          {% endif %}
+          <canvas data-series="{{ series }}" role="img" aria-labelledby="title-{{ loop.index }}"></canvas>
         </div>
       </section>
     {% endfor %}

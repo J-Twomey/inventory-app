@@ -196,7 +196,7 @@ def get_purchase_groups(db: Session) -> list[PurchaseGroup]:
     year = extract('year', Item.purchase_date)
     amount = func.sum(Item.purchase_price_for_totals + Item.import_fee)
     keys = (year, Item.set_name, Item.language)
-    purchase_keys = (Item.status, Item.object_variant)
+    purchase_keys = (Item.status, Item.object_variant, Item.route)
     statement = select(*keys, func.count(), amount, *purchase_keys).group_by(
         *keys,
         *purchase_keys,

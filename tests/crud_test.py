@@ -343,6 +343,7 @@ def test_get_purchase_groups_sums_matching_items(
             amount=2030,
             status=storage,
             object_variant=item_enums.ObjectVariant.STANDARD,
+            route=item_enums.Route.RAW_SELL,
         ),
     ]
 

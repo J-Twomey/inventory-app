@@ -106,6 +106,17 @@ class Intent(Enum):
         return mapping[self]
 
 
+class Route(Enum):
+    """How an item was bought and what is planned for it, worked out by Item.route"""
+
+    RAW_KEEP = 0
+    RAW_SELL = 1
+    SUBMIT_KEEP = 2
+    SUBMIT_SELL = 3
+    GRADED_KEEP = 4
+    GRADED_SELL = 5
+
+
 class Qualifier(Enum):
     UNLIMITED = 0
     FIRST_EDITION = 1
